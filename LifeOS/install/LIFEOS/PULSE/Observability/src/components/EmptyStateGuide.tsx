@@ -28,25 +28,25 @@ export default function EmptyStateGuide({
   const userPath = userDir ? `~/.claude/LIFEOS/USER/${userDir}/` : "~/.claude/LIFEOS/USER/";
   const readmePath = userDir ? `~/.claude/LIFEOS/USER/${userDir}/README.md` : "~/.claude/LIFEOS/USER/README.md";
   const defaultDaPrompt = daPromptExample ?? `help me set up my ${section.toLowerCase()}`;
+  const inlineCode =
+    "mono text-[12px] px-1.5 py-0.5 rounded-[6px] border border-[color:var(--border)] bg-[color:var(--surface-subtle)] text-ink-1";
 
   return (
-    <div className="rounded-[10px] border border-line-3 p-6">
+    <div className="rounded-[10px] border border-[color:var(--border)] bg-[color:var(--surface)] p-6">
       <div className="mb-4">
-        <h3 className="text-base font-medium text-ink-1">
-          {section} is empty — let's fill it in
+        <h3 className="text-[15px] font-medium text-ink-1">
+          {section} is empty — let&apos;s fill it in
         </h3>
-        <p className="text-sm text-ink-2 mt-1">{description}</p>
+        <p className="text-[14px] text-ink-2 mt-1 leading-relaxed">{description}</p>
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {!hideInterview && (
-          <div className="flex items-start gap-2.5 text-sm">
-            <MessageSquare className="w-4 h-4 text-ink-3 mt-0.5 shrink-0" strokeWidth={1.5} />
+          <div className="flex items-start gap-2.5 text-[14px] leading-relaxed">
+            <MessageSquare className="w-4 h-4 text-ink-3 mt-1 shrink-0" strokeWidth={1.5} />
             <div>
               <span className="text-ink-1">Run </span>
-              <code className="mono text-xs text-ink-1">
-                {interviewCommand}
-              </code>
+              <code className={inlineCode}>{interviewCommand}</code>
               <span className="text-ink-2">
                 {" "}— your DA walks you through the questions and writes the answers to disk.
               </span>
@@ -54,39 +54,33 @@ export default function EmptyStateGuide({
           </div>
         )}
 
-        <div className="flex items-start gap-2.5 text-sm">
-          <FolderOpen className="w-4 h-4 text-ink-3 mt-0.5 shrink-0" strokeWidth={1.5} />
+        <div className="flex items-start gap-2.5 text-[14px] leading-relaxed">
+          <FolderOpen className="w-4 h-4 text-ink-3 mt-1 shrink-0" strokeWidth={1.5} />
           <div className="min-w-0 break-words">
             <span className="text-ink-1">Edit files at </span>
-            <code className="mono text-xs text-ink-1 break-all">
-              {userPath}
-            </code>
+            <code className={`${inlineCode} break-all`}>{userPath}</code>
             <span className="text-ink-2">
               {" "}— or import existing data (Obsidian, Notion, journals) with the{" "}
             </span>
-            <code className="mono text-xs text-ink-1">
-              Migrate
-            </code>
+            <code className={inlineCode}>Migrate</code>
             <span className="text-ink-2"> skill.</span>
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 text-sm">
-          <BookOpen className="w-4 h-4 text-ink-3 mt-0.5 shrink-0" strokeWidth={1.5} />
+        <div className="flex items-start gap-2.5 text-[14px] leading-relaxed">
+          <BookOpen className="w-4 h-4 text-ink-3 mt-1 shrink-0" strokeWidth={1.5} />
           <div className="min-w-0 break-words">
             <span className="text-ink-1">Read </span>
-            <code className="mono text-xs text-ink-1 break-all">
-              {readmePath}
-            </code>
+            <code className={`${inlineCode} break-all`}>{readmePath}</code>
             <span className="text-ink-2"> for the full layout and customization guide.</span>
           </div>
         </div>
 
-        <div className="flex items-start gap-2.5 text-sm pt-1">
-          <Sparkles className="w-4 h-4 text-ink-3 mt-0.5 shrink-0" strokeWidth={1.5} />
+        <div className="flex items-start gap-2.5 text-[14px] leading-relaxed pt-1">
+          <Sparkles className="w-4 h-4 text-ink-3 mt-1 shrink-0" strokeWidth={1.5} />
           <div>
             <span className="text-ink-1">Or just ask your DA: </span>
-            <span className="text-ink-2">"{defaultDaPrompt}"</span>
+            <span className="text-ink-2">&ldquo;{defaultDaPrompt}&rdquo;</span>
           </div>
         </div>
       </div>

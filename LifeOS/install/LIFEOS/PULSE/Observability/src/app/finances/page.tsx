@@ -23,7 +23,10 @@ import {
   TabBar,
   Pill,
   Marker,
+  InfoTip,
+  ColumnTip,
   type TabSpec,
+  type TechDetailSection,
 } from "@/components/ui/chrome";
 
 // ─── Types matching /api/life/finances v2 envelope ───
@@ -214,13 +217,13 @@ function fmtPct(rate: number | null | undefined): string {
   return `${(n * 100).toFixed(1)}%`;
 }
 
-// ─── Series colours — the same three data colours as the trend chart legend:
-// income, expenses, net. Chart marks only; text and chrome stay neutral. ───
+// ─── Series colours — distinct across all 6 canonical themes via CSS tokens.
+// Chart marks only; text and chrome stay neutral. ───
 
 const SERIES = {
-  income: "var(--money)",
-  outbound: "var(--creative)",
-  net: "var(--freedom)",
+  income: "var(--ok)",
+  outbound: "var(--viz-5)",
+  net: "var(--viz-2)",
 } as const;
 
 const SANKEY_COLORS: Record<string, string> = {
@@ -238,10 +241,48 @@ const TOOLTIP_STYLE = {
   borderRadius: 10,
   color: "var(--ink-1)",
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: 12,
 };
 
-const AXIS_TICK = { fill: "var(--ink-3)", fontSize: 10, fontFamily: "var(--font-mono)" };
+const AXIS_TICK = { fill: "var(--ink-3)", fontSize: 12, fontFamily: "var(--font-mono)" };
+
+const FINANCES_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Tabs & Keyboard Shortcuts",
+    body: "Press 1 (Income), 2 (Expenses), 3 (Overall), or 4 (Flywheel) to switch tabs. The active tab syncs to the URL hash (#income, #outbound, #overall, #plan).",
+  },
+  {
+    heading: "Data Sources & Statement Analyzer",
+    body: "Combines manual income/expense ledgers, vendor configurations, statement CSV analysis, and your forward plan markdown into a unified finances API.",
+    mono: "GET /api/life/finances\n~/.claude/LIFEOS/USER/FINANCES/vendors.yaml\n~/.claude/LIFEOS/USER/FINANCES/PLAN.md\nbun ~/.claude/LIFEOS/USER/FINANCES/Tools/StatementAnalyzer.ts",
+  },
+  {
+    heading: "Privacy & Currency",
+    body: "Monetary figures carry data-sensitive so Observer Mode blurs them for screen sharing. Currency symbol resolves from [principal].currency (defaults to USD).",
+  },
+];
+
+function columnTipForPlanHeader(header: string): string {
+  const h = header.toLowerCase();
+  if (h.includes("mrr")) return "Monthly recurring revenue target or baseline for this row.";
+  if (h.includes("arr")) return "Annualized recurring revenue (MRR × 12).";
+  if (h.includes("margin")) return "Operating or net profit margin percentage.";
+  if (h.includes("runway")) return "Estimated months of expenses covered by liquid reserves.";
+  if (h.includes("recurr")) return "Whether this line recurs predictably on a monthly or annual cycle.";
+  if (h.includes("revenue") || h.includes("income")) return "Projected or actual gross revenue for this line item.";
+  if (h.includes("expense") || h.includes("cost") || h.includes("spend")) return "Estimated outgoing cost associated with this line.";
+  if (h.includes("net") || h.includes("profit")) return "Net surplus remaining after expenses.";
+  if (h.includes("target") || h.includes("goal")) return "Milestone target defined in your forward financial plan.";
+  if (h.includes("category") || h.includes("tier") || h.includes("stage") || h.includes("product")) {
+    return "Category, product ladder tier, or flywheel stage.";
+  }
+  if (h.includes("date") || h.includes("timeline") || h.includes("year") || h.includes("quarter") || h.includes("horizon")) {
+    return "Target timeframe or review horizon for this milestone.";
+  }
+  if (h.includes("status") || h.includes("state")) return "Current progress status against this target.";
+  if (h.includes("price")) return "Unit or subscription price point for this offering.";
+  return `Financial plan column "${header}" parsed from USER/FINANCES/PLAN.md.`;
+}
 
 function parseSubheadings(body: string): string[] {
   return body
@@ -256,16 +297,19 @@ function KpiChip({
   label,
   value,
   sensitive = true,
+  tip,
 }: {
   label: string;
   value: string;
   sensitive?: boolean;
+  tip?: ReactNode;
 }) {
   return (
     <StatTile
       dim="money"
       label={label}
       value={sensitive ? <span data-sensitive>{value}</span> : value}
+      tip={tip}
     />
   );
 }
@@ -346,10 +390,27 @@ function IncomeHero({
         Private. Toggle Observer mode to blur.
       </span>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-line-2">
-        <KpiChip label="Monthly Recurring" value={fmtHero(data.mrr_monthly)} />
-        <KpiChip label="MRR Annualized" value={fmtHero(data.mrr_annual)} />
-        <KpiChip label="Streams" value={`${data.streams.length}`} sensitive={false} />
-        <KpiChip label="Monthly Income" value={fmtHero(data.monthly)} />
+        <KpiChip
+          label="Monthly Recurring"
+          value={fmtHero(data.mrr_monthly)}
+          tip="Predictable monthly recurring revenue (MRR) from subscriptions, retainers, or ongoing contracts."
+        />
+        <KpiChip
+          label="MRR Annualized"
+          value={fmtHero(data.mrr_annual)}
+          tip="Monthly recurring revenue multiplied by 12 to show your baseline annual run rate."
+        />
+        <KpiChip
+          label="Streams"
+          value={`${data.streams.length}`}
+          sensitive={false}
+          tip="Number of active income streams contributing to total annual income."
+        />
+        <KpiChip
+          label="Monthly Income"
+          value={fmtHero(data.monthly)}
+          tip="Total annual income divided by 12, blending recurring and variable sources."
+        />
       </div>
     </Panel>
   );
@@ -380,13 +441,26 @@ function OutboundHero({
         Sum of vendors, personal obligations, and other.
       </span>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-line-2">
-        <KpiChip label="Vendors" value={fmtHero(data.vendors_annual)} />
-        <KpiChip label="Obligations" value={fmtHero(data.obligations_annual)} />
-        <KpiChip label="Other" value={fmtHero(data.other_annual)} />
+        <KpiChip
+          label="Vendors"
+          value={fmtHero(data.vendors_annual)}
+          tip="Annualized spend across software, AI tools, cloud infrastructure, and service vendors."
+        />
+        <KpiChip
+          label="Obligations"
+          value={fmtHero(data.obligations_annual)}
+          tip="Recurring fixed personal obligations such as housing, utilities, and insurance."
+        />
+        <KpiChip
+          label="Other"
+          value={fmtHero(data.other_annual)}
+          tip="Additional discretionary or miscellaneous outbound expenses outside vendors and core obligations."
+        />
         <KpiChip
           label="Lines Tracked"
           value={`${data.vendors.length + data.obligations.length + data.other.length}`}
           sensitive={false}
+          tip="Total individual expense lines tracked across vendors, obligations, and other."
         />
       </div>
     </Panel>
@@ -419,23 +493,30 @@ function OverallHero({
         <span className="text-[13px] text-ink-2">pre-tax</span>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-line-2">
-        <KpiChip label="Post-Tax Net" value={fmtHero(post)} />
+        <KpiChip
+          label="Post-Tax Net"
+          value={fmtHero(post)}
+          tip="Estimated net surplus remaining after applying the effective tax rate to pre-tax net."
+        />
         <KpiChip
           label="Effective Tax Rate"
           value={fmtPct(data.effective_tax_rate)}
           sensitive={false}
+          tip="Blended tax percentage used to estimate take-home net from pre-tax surplus."
         />
         <KpiChip
           label={periodView === "monthly" ? "Annual Pre-Tax" : "Monthly Pre-Tax"}
           value={fmtHero(
             periodView === "monthly" ? data.net_pre_tax_annual : data.net_pre_tax_monthly,
           )}
+          tip="Total income minus total tracked expenses before taxes."
         />
         <KpiChip
           label={periodView === "monthly" ? "Annual Post-Tax" : "Monthly Post-Tax"}
           value={fmtHero(
             periodView === "monthly" ? data.net_post_tax_annual : data.net_post_tax_monthly,
           )}
+          tip="Estimated net surplus after deducting estimated taxes."
         />
       </div>
     </Panel>
@@ -447,7 +528,16 @@ function OverallHero({
 function TrendChart({ trend }: { trend: TrendPoint[] }) {
   return (
     <Panel>
-      <PanelHeader title="Income vs Expenses — 12 Month Trend" />
+      <PanelHeader
+        title="Income vs Expenses — 12 Month Trend"
+        actions={
+          <InfoTip
+            size="sm"
+            title="12 Month Trend"
+            text="Compares monthly income, expenses, and net surplus across the trailing 12 months. Displays a flat baseline until multi-month collector snapshots accumulate."
+          />
+        }
+      />
       <div className="w-full h-64" data-sensitive>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={trend}>
@@ -462,7 +552,7 @@ function TrendChart({ trend }: { trend: TrendPoint[] }) {
             <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ stroke: "var(--line-3)", strokeWidth: 1 }} />
             <Legend
               iconSize={10}
-              wrapperStyle={{ fontSize: 10, fontFamily: "var(--font-mono)", color: "var(--ink-3)" }}
+              wrapperStyle={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--ink-3)" }}
             />
             <Line type="monotone" dataKey="income" stroke={SERIES.income} strokeWidth={1.5} dot={false} name="Income" />
             <Line type="monotone" dataKey="outbound" stroke={SERIES.outbound} strokeWidth={1.5} dot={false} name="Expenses" />
@@ -471,7 +561,7 @@ function TrendChart({ trend }: { trend: TrendPoint[] }) {
         </ResponsiveContainer>
       </div>
       <p className="text-[12px] mt-2 text-ink-3">
-        Flat baseline until Phase 2 collectors accumulate historical monthly data.
+        Shows current baseline until monthly snapshots accumulate over time.
       </p>
     </Panel>
   );
@@ -524,7 +614,7 @@ function SankeyNode(props: SankeyNodeProps) {
         textAnchor={isLeft ? "end" : "start"}
         dominantBaseline="central"
         fill="var(--ink-1)"
-        fontSize={11}
+        fontSize={12}
         fontFamily="var(--font-mono)"
       >
         {name}
@@ -535,7 +625,7 @@ function SankeyNode(props: SankeyNodeProps) {
         textAnchor={isLeft ? "end" : "start"}
         dominantBaseline="central"
         fill="var(--ink-3)"
-        fontSize={10}
+        fontSize={12}
         fontFamily="var(--font-mono)"
         data-sensitive
       >
@@ -717,7 +807,7 @@ function AccountCategory({ item }: { item: Section }) {
     <Panel>
       <div className="flex items-center gap-2 mb-3">
         <h3 className="label-caps">{item.heading}</h3>
-        <span className="ml-auto mono text-[10px] text-ink-3">
+        <span className="ml-auto mono text-[12px] text-ink-3">
           {subs.length > 0 ? `${subs.length} items` : ""}
         </span>
       </div>
@@ -903,7 +993,7 @@ function CategoryBreakdown({ categories, total }: { categories: SpendInsights["b
                   </span>
                 </div>
                 <div className="progress-bar">
-                  <div className="progress-bar-fill" style={{ width: `${barPct}%`, background: "var(--money)" }} />
+                  <div className="progress-bar-fill" style={{ width: `${barPct}%`, background: "var(--viz-1)" }} />
                 </div>
               </div>
             );
@@ -919,10 +1009,23 @@ function SpendInsightsSection({ insights }: { insights: SpendInsights }) {
     <div className="space-y-6 pt-4 border-t border-line-1">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div>
-          <h2 className="label-caps">Spending Analysis</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="label-caps">Spending Analysis</h2>
+            <InfoTip
+              size="sm"
+              title="Statement Spending Analysis"
+              text="Automatically categorizes merchants and recurring subscriptions from your exported card and bank statements."
+              detailsSections={[
+                {
+                  heading: "Source & Refresh Command",
+                  body: "Place CSV exports in your Statements folder and run the analyzer tool to regenerate merchant aggregates.",
+                  mono: "Source: FINANCES/Statements/*\nCommand: bun ~/.claude/LIFEOS/USER/FINANCES/Tools/StatementAnalyzer.ts",
+                },
+              ]}
+            />
+          </div>
           <p className="text-[12px] text-ink-2 mt-1">
-            Derived from statement CSVs in <code className="mono text-ink-1">FINANCES/Statements/*</code>.
-            Re-run with <code className="mono text-ink-1">bun ~/.claude/LIFEOS/USER/FINANCES/Tools/StatementAnalyzer.ts</code>.
+            Categorized from your bank and card statements to spotlight recurring spend and savings opportunities.
           </p>
         </div>
         {insights.statement_spend.generated_at && (
@@ -1060,17 +1163,23 @@ function OverallTab({
 
 // ─── Plan tab (forward financial model + flywheel) ───
 
-// Minimal inline-markdown renderer: **bold**, `- bullets`, pipe-tables, and
-// paragraphs. Presentation only — every string comes from PLAN.md via the API.
+// Minimal inline-markdown renderer: **bold**, [links](/pulse/path), `- bullets`,
+// pipe-tables, and paragraphs. Links are limited to Pulse-internal paths.
+// Presentation only — every string comes from PLAN.md via the API.
+const INTERNAL_LINK = /^\[([^\]]+)\]\((\/(?!\/)[^)\s]*)\)$/;
+
 function boldify(text: string) {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((p, i) =>
-    p.startsWith("**") && p.endsWith("**") ? (
-      <strong key={i} className="text-ink-1">{p.slice(2, -2)}</strong>
-    ) : (
-      <span key={i}>{p}</span>
-    )
-  );
+  const parts = text.split(/(\*\*[^*]+\*\*|\[[^\]]+\]\(\/(?!\/)[^)\s]*\))/g);
+  return parts.map((p, i) => {
+    if (p.startsWith("**") && p.endsWith("**")) {
+      return <strong key={i} className="text-ink-1">{p.slice(2, -2)}</strong>;
+    }
+    const link = p.match(INTERNAL_LINK);
+    if (link) {
+      return <a key={i} href={link[2]} className="text-ink-1 underline">{link[1]}</a>;
+    }
+    return <span key={i}>{p}</span>;
+  });
 }
 
 function PlanBody({ body }: { body: string }) {
@@ -1093,7 +1202,9 @@ function PlanBody({ body }: { body: string }) {
             <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
               <thead>
                 <tr>{head.map((h, j) => (
-                  <th key={j} className="label-caps text-left px-2 py-1.5 border-b border-line-2">{h}</th>
+                  <th key={j} className="label-caps text-left px-2 py-1.5 border-b border-line-2">
+                    <ColumnTip label={h} tip={columnTipForPlanHeader(h)} />
+                  </th>
                 ))}</tr>
               </thead>
               <tbody>{rest.map((r, ri) => (
@@ -1137,7 +1248,7 @@ function FlywheelLoop({ stages }: { stages: { n: number; stage: string; text: st
         {stages.map((s, i) => (
           <div key={s.n} className="border border-line-3 rounded-[10px] p-5">
             <div className="flex items-baseline gap-2.5 mb-1.5">
-              <span className="mono text-[11px] text-ink-3">{s.n}</span>
+              <span className="mono text-[12px] text-ink-3">{s.n}</span>
               <span className="text-ink-1">{s.stage}</span>
               <span className="ml-auto mono text-ink-3">
                 {i === stages.length - 1 ? "↻" : "→"}
@@ -1187,7 +1298,9 @@ function PlanTab({ data }: { data: FinancesDataV2 }) {
             <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
               <thead>
                 <tr>{plan.targets.headers.map((h, j) => (
-                  <th key={j} className="label-caps text-left px-2 py-2 border-b border-line-2">{h}</th>
+                  <th key={j} className="label-caps text-left px-2 py-2 border-b border-line-2">
+                    <ColumnTip label={h} tip={columnTipForPlanHeader(h)} />
+                  </th>
                 ))}</tr>
               </thead>
               <tbody>{plan.targets.rows.map((r, ri) => (
@@ -1268,6 +1381,14 @@ export default function FinancesPage() {
   if (error) {
     return (
       <PageShell>
+        <PageHeader
+          title="Finances"
+          art="finances"
+          subtitle="Income, expenses, net position, and financial flywheel."
+          help="Consolidated view of income streams, vendor and personal expenses, pre/post-tax net position, cash-flow Sankey, and your forward plan."
+          techEyebrow="Finances Pipeline"
+          techSections={FINANCES_TECH_SECTIONS}
+        />
         <Panel>
           <h2 className="flex items-center gap-2 text-[15px] text-ink-1">
             <Marker dim="err" /> Failed to load finances
@@ -1277,7 +1398,21 @@ export default function FinancesPage() {
       </PageShell>
     );
   }
-  if (!data) return <div className="p-8 text-sm text-ink-2">Loading Finances...</div>;
+  if (!data) {
+    return (
+      <PageShell>
+        <PageHeader
+          title="Finances"
+          art="finances"
+          subtitle="Income, expenses, net position, and financial flywheel."
+          help="Consolidated view of income streams, vendor and personal expenses, pre/post-tax net position, cash-flow Sankey, and your forward plan."
+          techEyebrow="Finances Pipeline"
+          techSections={FINANCES_TECH_SECTIONS}
+        />
+        <div className="text-sm text-ink-2">Loading Finances…</div>
+      </PageShell>
+    );
+  }
 
   const incomeAnnual = data.income?.annual ?? data.annualIncome ?? 0;
   const outboundAnnual = data.outbound?.annual ?? data.annualExpenses ?? 0;
@@ -1292,7 +1427,11 @@ export default function FinancesPage() {
     <PageShell>
       <PageHeader
         title="Finances"
-        subtitle="Income · Expenses · Overall · Flywheel · Press 1/2/3/4 to switch tabs"
+        art="finances"
+        subtitle="Income, expenses, net position, and financial flywheel."
+        help="Consolidated view of recurring and total income, vendor and personal expenses, pre/post-tax net position, cash-flow Sankey, and your forward financial plan."
+        techEyebrow="Finances Pipeline"
+        techSections={FINANCES_TECH_SECTIONS}
       />
       <TabBar tabs={TABS} active={tab} onChange={changeTab} />
 

@@ -11,6 +11,13 @@ import Link from "next/link";
 import KnowledgeGraph from "@/components/wiki/KnowledgeGraph";
 import { wikiPageUrl } from "@/lib/wiki-links";
 import { useTheme as usePulseTheme, cssVar } from "@/lib/theme";
+import {
+  PageHeader,
+  ColumnTip,
+  InfoTip,
+  Pill,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
 import { Search, ArrowLeft, CornerDownRight, ExternalLink, X } from "lucide-react";
 
 interface MemNode { id: string; title: string; category: string; backlinkCount: number; silo: string; type: string; tags: string[]; pagerank: number }
@@ -18,7 +25,7 @@ interface MemEdge { source: string; target: string; kind: string }
 interface Theme { tag: string; count: number }
 // themes is optional: the no-graph fallback answers 200 with nodes/edges only,
 // so a fresh install with no built graph crashed the page on data.themes.map.
-// ported from public PR #1735, @elhoim
+// ported from public PR 1735, @elhoim
 interface MemGraph { nodes: MemNode[]; edges: MemEdge[]; themes?: Theme[]; built: string | null; nodeCount?: number; edgeCount?: number }
 
 // Every silo's nodes are wiki-indexed, so a focused node can open as a note.
@@ -30,29 +37,44 @@ function noteUrl(node: MemNode): string | null {
   return null;
 }
 
-// Stable type identity: same hue everywhere, every time. Overview slots keep
-// knowledge visible next to the much larger work corpus. token/fallback (not a
-// literal colour) so the canvas colorMap and the legend swatches both track the
-// active theme's --data-* palette.
-const TYPES: Array<{ key: string; label: string; token: string; fallback: string; slots: number }> = [
-  { key: "person", label: "People", token: "--data-teal", fallback: "#5cc4d8", slots: 16 },
-  { key: "company", label: "Companies", token: "--data-amber", fallback: "#f5c451", slots: 14 },
-  { key: "idea", label: "Ideas", token: "--data-violet", fallback: "#a78bfa", slots: 20 },
-  { key: "blog", label: "Blogs", token: "--data-grey", fallback: "#98a8b3", slots: 10 },
-  { key: "book", label: "Books", token: "--data-red", fallback: "#f87171", slots: 5 },
-  { key: "research", label: "Research", token: "--data-teal", fallback: "#5cc4d8", slots: 12 },
-  { key: "isa", label: "ISAs", token: "--data-green", fallback: "#22c55e", slots: 16 },
-  { key: "lesson", label: "Lessons", token: "--data-lime", fallback: "#a3e635", slots: 8 },
-  { key: "wisdom", label: "Wisdom", token: "--data-pink", fallback: "#e879f9", slots: 8 },
+// Stable type identity: every type maps to a theme-aware --viz-* / --primary token
+// resolved at runtime via getComputedStyle(document.documentElement) so the canvas
+// and legend swatches stay legible across all 6 themes.
+const TYPES: Array<{ key: string; label: string; token: string; slots: number }> = [
+  { key: "person", label: "People", token: "--viz-1", slots: 16 },
+  { key: "company", label: "Companies", token: "--viz-3", slots: 14 },
+  { key: "idea", label: "Ideas", token: "--viz-4", slots: 20 },
+  { key: "blog", label: "Blogs", token: "--viz-8", slots: 10 },
+  { key: "book", label: "Books", token: "--viz-5", slots: 5 },
+  { key: "research", label: "Research", token: "--viz-2", slots: 12 },
+  { key: "isa", label: "ISAs", token: "--viz-6", slots: 16 },
+  { key: "lesson", label: "Lessons", token: "--viz-7", slots: 8 },
+  { key: "wisdom", label: "Wisdom", token: "--primary", slots: 8 },
 ];
 const KIND_ORDER = ["related", "wikilink", "inferred", "tag"];
 const KIND_LABEL: Record<string, string> = { related: "Declared (typed)", wikilink: "Wikilinks", inferred: "Inferred (similar)", tag: "Shared tags" };
 const NEIGHBOR_CAP = 36;
 const THEME_NODE_CAP = 140;
 
-const TOGGLE = "rounded-full border mono text-[10px] uppercase tracking-[0.1em] transition-colors";
-const TOGGLE_OFF = "border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)]";
-const TOGGLE_ON = "border-[color:var(--accent-blue)] bg-[color:var(--primary-soft)] text-ink-1";
+const GRAPH_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Graph schema & silos",
+    body: "Nodes unify notes from Knowledge (people, companies, ideas, blogs, books, research), Work ISAs, Lessons, and Wisdom into one interactive graph served by /api/memory/graph.",
+  },
+  {
+    heading: "Edge kinds",
+    body: "Connections come from four link layers: declared frontmatter relations, explicit [[wikilinks]], inferred semantic similarity, and shared note tags.",
+    mono: "related · wikilink · inferred · tag",
+  },
+  {
+    heading: "Overview sampling & focus",
+    body: "Overview mode selects the highest-backlink items per object type so smaller categories stay visible alongside large silos. Clicking a node isolates up to 36 top-ranked neighbors; clicking a tag theme renders up to 140 matching items.",
+  },
+];
+
+const TOGGLE = "rounded-full border mono text-[12px] uppercase tracking-[0.08em] transition-colors";
+const TOGGLE_OFF = "border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)]";
+const TOGGLE_ON = "border-[color:var(--primary)] bg-[color:var(--primary-soft)] text-ink-1";
 
 export default function MemoryGraphPage() {
   const [focus, setFocus] = useState<string | null>(null);
@@ -60,15 +82,29 @@ export default function MemoryGraphPage() {
   const [q, setQ] = useState("");
   const [theme, setTheme] = useState<string | null>(null);
   const [hiddenTypes, setHiddenTypes] = useState<Set<string>>(new Set());
+  const [themeRev, setThemeRev] = useState(0);
 
-  // Resolved once per theme (dark/light), not on every render — canvas colorMap
-  // and legend swatches both read from this.
+  // Re-read computed CSS tokens whenever theme state or <html data-theme> changes.
   const pulseTheme = usePulseTheme();
-  const TYPE_COLOR = useMemo(
-    () => Object.fromEntries(TYPES.map((t) => [t.key, cssVar(t.token, t.fallback)])) as Record<string, string>,
-    [pulseTheme]
-  );
-  const key = (type: string) => ({ color: TYPE_COLOR[type] ?? "var(--ink-3)" });
+  useEffect(() => {
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => setThemeRev((r) => r + 1));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "class"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
+  const TYPE_COLOR = useMemo(() => {
+    void pulseTheme;
+    void themeRev;
+    const fallback = cssVar("--primary") || cssVar("--ink") || "currentColor";
+    return Object.fromEntries(
+      TYPES.map((t) => [t.key, cssVar(t.token, fallback)])
+    ) as Record<string, string>;
+  }, [pulseTheme, themeRev]);
+  const key = (type: string) => ({ color: TYPE_COLOR[type] ?? "var(--muted)" });
 
   // The viewer owns everything from below the header to the bottom of the
   // viewport. Measured, not guessed — the header wraps to a second row at
@@ -210,10 +246,26 @@ export default function MemoryGraphPage() {
     : themeView ?? overview;
 
   return (
-    <div ref={outerRef} className="flex flex-col" style={{ height: fillHeight ?? "calc(100vh - 160px)" }}>
-      {/* Header */}
+    <div ref={outerRef} className="flex flex-col gap-4" style={{ height: fillHeight ?? "calc(100vh - 160px)" }}>
+      <PageHeader
+        art="memory"
+        title="Memory Graph"
+        subtitle="Explore how notes, people, ideas, and work sessions connect."
+        help="Filter by object type, pick a tag theme, or click any node to inspect its neighborhood and jump straight to the note."
+        techTitle="Memory Graph — Topology & Clustering"
+        techEyebrow="Graph Schema"
+        techSections={GRAPH_TECH_SECTIONS}
+        actions={
+          <Pill>
+            {data.nodes.length.toLocaleString()} items · {data.edges.length.toLocaleString()} links
+          </Pill>
+        }
+        className="shrink-0"
+      />
+
+      <div className="flex flex-col flex-1 min-h-0 border border-[color:var(--border)] rounded-[10px] overflow-hidden bg-[color:var(--surface)]">
+      {/* Search toolbar */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 border-b border-line-2 shrink-0">
-        <h1 className="label-caps shrink-0 whitespace-nowrap">Memory Graph</h1>
         {theme && !focusNode && (
           <button onClick={() => setTheme(null)} className={`flex items-center gap-1.5 px-2.5 py-0.5 ${TOGGLE} ${TOGGLE_ON}`}>
             {theme}
@@ -224,7 +276,7 @@ export default function MemoryGraphPage() {
           <Search className="w-3.5 h-3.5 text-ink-3 absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.5} />
           <input
             value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search any memory item…"
-            className="w-full bg-transparent border border-line-2 rounded-[10px] pl-8 pr-2 py-1.5 text-[13px] text-ink-1 placeholder:text-ink-3 outline-none focus:border-[color:var(--accent-blue)]"
+            className="w-full bg-transparent border border-line-2 rounded-[10px] pl-8 pr-2 py-1.5 text-[13px] text-ink-1 placeholder:text-ink-3 outline-none focus:border-[color:var(--primary)]"
           />
           {results.length > 0 && (
             <div className="absolute z-20 mt-1 w-full max-h-72 overflow-y-auto bg-surface-1 border border-line-3 rounded-[10px] py-1">
@@ -237,7 +289,14 @@ export default function MemoryGraphPage() {
             </div>
           )}
         </div>
-        <span className="mono text-[10px] text-ink-3 shrink-0 whitespace-nowrap ml-auto">{data.nodes.length.toLocaleString()} items · {data.edges.length.toLocaleString()} links</span>
+        <span className="mono text-[12px] text-ink-3 shrink-0 whitespace-nowrap ml-auto inline-flex items-center gap-1.5">
+          <span>Scroll to zoom · drag nodes · click to focus</span>
+          <InfoTip
+            size="sm"
+            title="Graph controls"
+            text="Click a node once to isolate its connections and zoom in. Click it again to open the underlying note. Click empty canvas to reset."
+          />
+        </span>
       </div>
 
       <div className="flex flex-1 min-h-0 max-md:flex-col">
@@ -246,7 +305,12 @@ export default function MemoryGraphPage() {
           {!focusNode ? (
             <div>
               {/* Type legend — the color key IS the filter */}
-              <div className="label-caps mb-2">Types</div>
+              <div className="label-caps mb-2">
+                <ColumnTip
+                  label="Types"
+                  tip="Click any object type to hide or show its nodes in the graph. Colors match the active theme palette."
+                />
+              </div>
               <div className="space-y-0.5 mb-5">
                 {TYPES.filter((t) => (typeCounts[t.key] ?? 0) > 0).map((t) => {
                   const off = hiddenTypes.has(t.key);
@@ -255,14 +319,19 @@ export default function MemoryGraphPage() {
                       className={"flex items-center gap-2.5 w-full text-left px-2 py-1 rounded-[10px] text-ink-2 hover:text-ink-1 transition-colors " + (off ? "opacity-35" : "")}>
                       <span className="fig-key" style={key(t.key)} />
                       <span className="flex-1 text-[13px]">{t.label}</span>
-                      <span className="mono text-[10px] text-ink-3">{(typeCounts[t.key] ?? 0).toLocaleString()}</span>
+                      <span className="mono text-[12px] text-ink-3">{(typeCounts[t.key] ?? 0).toLocaleString()}</span>
                     </button>
                   );
                 })}
               </div>
 
               {/* Themes — human-named clusters from curated tags */}
-              <div className="label-caps mb-2">Themes</div>
+              <div className="label-caps mb-2">
+                <ColumnTip
+                  label="Themes"
+                  tip="Curated tag clusters running through your notes. Select a theme to view its members and how they link."
+                />
+              </div>
               <div className="text-[12px] leading-relaxed text-ink-3 mb-3">
                 A theme is a tag running through your notes. Click one to see its members and how they connect.
               </div>
@@ -284,9 +353,9 @@ export default function MemoryGraphPage() {
               </div>
               <div className="font-display font-medium text-[16px] text-ink-1 mb-1 leading-snug">{focusNode.title}</div>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3">
-                <span className="mono text-[10px] text-ink-3">{neighborIds.length} connections</span>
+                <span className="mono text-[12px] text-ink-3">{neighborIds.length} connections</span>
                 {noteUrl(focusNode) && (
-                  <Link href={noteUrl(focusNode)!} className="flex items-center gap-1 text-[12px] text-ink-1 underline decoration-1 decoration-line-3 underline-offset-[3px] hover:decoration-[color:var(--accent-blue)] transition-colors">
+                  <Link href={noteUrl(focusNode)!} className="flex items-center gap-1 text-[12px] text-ink-1 underline decoration-1 decoration-line-3 underline-offset-[3px] hover:decoration-[color:var(--primary)] transition-colors">
                     <ExternalLink className="w-3 h-3 text-ink-3" strokeWidth={1.5} />
                     Open note
                   </Link>
@@ -326,13 +395,14 @@ export default function MemoryGraphPage() {
         <div ref={wrapRef} data-canvas-wrap className="flex-1 min-w-0 relative overflow-hidden">
           <KnowledgeGraph nodes={canvas.nodes} edges={canvas.edges} colorMap={TYPE_COLOR} onNodeClick={(slug) => go(slug)} />
           {!focusNode && (
-            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-2 bg-ground label-caps text-ink-3 text-center pointer-events-none">
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-[8px] border border-[color:var(--border)] bg-[color:var(--surface)] label-caps text-ink-3 text-center pointer-events-none">
               {themeView
                 ? `${theme} — ${themeView.nodes.length}${themeView.total > themeView.nodes.length ? ` of ${themeView.total}` : ""} items`
                 : `Most-connected of each type — ${canvas.nodes.length} of ${data.nodes.length.toLocaleString()}`}
             </div>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

@@ -5,7 +5,7 @@
 #
 # type = "script" → runs command, $0 cost
 # type = "claude" → spawns claude --print, costs tokens
-# output = voice | ntfy | email | log
+# output = voice | ntfy | email | bell | log
 # Sentinels: NO_ACTION, NO_URGENT, NO_EVENTS → suppress dispatch
 
 # ── Module Configuration ──
@@ -24,7 +24,7 @@
 # defaults, so an existing config needs no changes.
 # ported from public PR #1748, @elhoim
 [modules]
-# Life surfaces (the top nav)
+# Life & workspace surfaces
 telos = true
 work = true
 content = true
@@ -39,7 +39,15 @@ memory = true
 synapse = true
 projects = true
 books = true
-# System surfaces
+services = true
+xlikes = true
+travel = true
+anatomy = true
+pages = true
+dashboards = true
+worklist = true
+workshop = true
+# System, AI & governance surfaces
 algorithm = true
 bunker = true
 conduit = true
@@ -51,12 +59,26 @@ performance = true
 evals = true
 threatmodel = true
 hermes = true
+harness = true
 docs = true
+ask = true
+ai = true
+wishes = true
+notifications = true
+automations = true
+mcp = true
+approvals = true
+jobs = true
+traffic = true
+privacy = true
 # Opt-in surfaces. Each key here overrides its code default; omit a key to take
-# the default. voice defaults on; imessage, syslog, and da default off. Turn
-# syslog on only after wiring a router/firewall to the [syslog] listener below;
-# turn da on once a DA identity is configured (its heartbeat spawns agents).
+# the default. voice defaults on; air, export_pdf, imessage, syslog, and da
+# default off. Turn syslog on only after wiring a router/firewall to the
+# [syslog] listener below; turn da on once a DA identity is configured (its
+# heartbeat spawns agents); turn export_pdf on when local Chromium is installed.
 voice = true
+air = false
+export_pdf = false
 imessage = false
 syslog = false
 da = false
@@ -91,12 +113,24 @@ to_number = "${TWILIO_TO_NUMBER}"
 [notifications.thresholds]
 long_task_minutes = 5
 
+[notifications.quiet]
+enabled = true
+quiet_from = "21:00"
+quiet_until = "06:00"
+timezone = "Europe/Oslo"
+
 [notifications.routing]
 task_complete = []
 long_task = ["ntfy"]
 background_agent = ["ntfy"]
 error = ["ntfy", "discord"]
 security = ["ntfy", "discord"]
+
+[mcp]
+allow_writes = false
+allowed_tools = []
+denied_tools = []
+max_output_bytes = 65536
 
 [performance]
 enabled = true
@@ -196,6 +230,15 @@ output = "log"
 enabled = true
 
 [[job]]
+name = "runtime-backup"
+schedule = "30 3 * * *"
+# Consistent local SQLite VACUUM INTO backup + SHA-256 manifest rotation ($0).
+type = "script"
+command = "bun run ~/.claude/LIFEOS/TOOLS/Backup.ts backup"
+output = "log"
+enabled = true
+
+[[job]]
 name = "proposal-gc"
 schedule = "45 3 * * *"
 # Applied proposals accreted in the always-loaded context files until someone
@@ -208,6 +251,24 @@ schedule = "45 3 * * *"
 # collects whatever memory-consolidation (0 3) just wrote.
 type = "script"
 command = "bun run ~/.claude/LIFEOS/TOOLS/ProposalGC.ts --auto"
+output = "log"
+enabled = true
+
+[[job]]
+name = "runtime-prune"
+schedule = "15 4 * * *"
+# Nightly retention cleanup and JSONL log rotation ($0).
+type = "script"
+command = "bun run ~/.claude/LIFEOS/TOOLS/PruneRuntime.ts"
+output = "log"
+enabled = true
+
+[[job]]
+name = "docs-portal-check"
+schedule = "0 5 * * 1"
+# Weekly deterministic SHA-256 drift check for the documentation portal ($0).
+type = "script"
+command = "bun run ~/.claude/LIFEOS/TOOLS/DocsPortal.ts check"
 output = "log"
 enabled = true
 

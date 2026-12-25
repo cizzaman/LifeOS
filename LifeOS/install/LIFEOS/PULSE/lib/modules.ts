@@ -14,10 +14,9 @@
 //
 // Every default below is the value the pre-[modules] code actually produced for
 // a config with no such section, so an unchanged PULSE.toml resolves to exactly
-// the module set it loaded before. That is why `imessage`, `syslog` and `da`
-// are false: their old gates were truthy checks (`config.x?.enabled`) over a
-// `{ enabled: false }` fallback, unlike everything else, whose gates were
-// `!== false`.
+// the module set it loaded before. Opt-in surfaces (`imessage`, `syslog`, `da`,
+// `air`, `export_pdf`) default to false so fresh installs never activate
+// machine-specific listeners, sensors, or optional external renderers.
 export const MODULE_DEFAULTS: Record<string, boolean> = {
   telos: true, work: true, content: true, health: true, finances: true,
   business: true, growth: true, local: true, gear: true, atlas: true,
@@ -25,7 +24,11 @@ export const MODULE_DEFAULTS: Record<string, boolean> = {
   ledger: true, upgrades: true, hypotheses: true, usage: true,
   performance: true, bunker: true, algorithm: true, evals: true,
   threatmodel: true, hermes: true, docs: true, voice: true,
-  imessage: false, syslog: false, da: false,
+  services: true, xlikes: true, travel: true, anatomy: true, harness: true,
+  pages: true, ask: true, ai: true, wishes: true, worklist: true,
+  notifications: true, dashboards: true, automations: true, workshop: true,
+  mcp: true, approvals: true, jobs: true, traffic: true, privacy: true,
+  imessage: false, syslog: false, da: false, air: false, export_pdf: false,
 }
 
 // Legacy `[section].enabled` flags that predate the `[modules]` table, mapped to

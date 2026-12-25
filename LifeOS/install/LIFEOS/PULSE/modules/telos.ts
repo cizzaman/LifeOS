@@ -97,7 +97,7 @@ export function invalidate(): void {
   state.cachedContext = null;
   state.cacheExpiresAt = 0;
   // Also rewrite the on-disk render-path cache so the statusline reflects
-  // the same view the next /api/freshness/summary caller will see.
+  // the same view the next /api/telos/freshness/summary or /api/freshness caller will see.
   refreshFileCache();
 }
 
@@ -125,45 +125,10 @@ export function health(): { status: string; details?: Record<string, unknown> } 
  * outer router can fall through to the next module.
  */
 export async function handleRequest(_req: Request, pathname: string): Promise<Response | null> {
-  // Multi-file constitutional context (telos + 6 constitutional files)
-  if (pathname.startsWith("/api/freshness")) {
-    if (pathname === "/api/freshness/summary") {
-      const c = contextFreshness();
-      return Response.json({
-        total: c.total,
-        fresh_count: c.fresh_count,
-        stale_count: c.stale_count,
-        overall_pct: c.overall_pct,
-        overall_grade: c.overall_grade,
-        most_stale: c.most_stale
-          ? {
-              slug: c.most_stale.slug,
-              name: c.most_stale.name,
-              age_days: c.most_stale.effective_age_days,
-              threshold_days: c.most_stale.effective_threshold_days,
-              reviewed_age_days: c.most_stale.effective_reviewed_age_days,
-              pct: c.most_stale.pct,
-              grade: c.most_stale.grade,
-              why: c.most_stale.why,
-            }
-          : null,
-        files: c.files.map((f) => ({
-          slug: f.slug,
-          name: f.name,
-          age_days: f.effective_age_days,
-          threshold_days: f.effective_threshold_days,
-          reviewed_age_days: f.effective_reviewed_age_days,
-          pct: f.pct,
-          grade: f.grade,
-          stale: f.stale,
-          why: f.why,
-        })),
-      });
-    }
-    if (pathname === "/api/freshness") {
-      return Response.json(contextFreshness());
-    }
-    return null;
+  // Multi-file constitutional context (telos + 6 constitutional files).
+  // Note: /api/freshness/summary is served by modules/search.ts.
+  if (pathname === "/api/freshness") {
+    return Response.json(contextFreshness());
   }
 
   // Per-section TELOS routes (the original freshness surface)

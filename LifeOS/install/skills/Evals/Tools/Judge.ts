@@ -12,8 +12,12 @@
  * Subscription only: routes through Inference.ts, never an API-key path.
  */
 
+import { join } from 'node:path';
+import { homedir } from 'node:os';
 import type { Assertion, AssertResult } from './Assertions.ts';
-import { inference, type InferenceLevel } from '../../../LIFEOS/TOOLS/Inference.ts';
+import type { InferenceLevel } from '../../../LIFEOS/TOOLS/Inference.ts';
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { inference }: typeof import('../../../LIFEOS/TOOLS/Inference.ts') = await import(join(process.env.HOME ?? homedir(), '.claude/LIFEOS/TOOLS/Inference.ts'));
 
 export interface JudgeOptions {
   level?: InferenceLevel; // judge level; default 'high' (distinct from a 'medium' agent-under-test)

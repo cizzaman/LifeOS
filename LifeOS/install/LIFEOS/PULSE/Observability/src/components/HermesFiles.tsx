@@ -19,7 +19,14 @@
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { localApiCall } from "@/lib/local-api";
-import { Panel, PanelHeader, Pill } from "@/components/ui/chrome";
+import {
+  Panel,
+  PanelHeader,
+  Pill,
+  ColumnTip,
+  InfoTip,
+  TechDetailsModal,
+} from "@/components/ui/chrome";
 import {
   Lock, RefreshCw, Save, X, ChevronRight, ChevronDown, AlertTriangle,
 } from "lucide-react";
@@ -100,14 +107,26 @@ function GuardFrictionPanel() {
   const classes = Object.entries(data.byClass).sort(([, a], [, b]) => b - a);
   const maxDay = Math.max(1, ...data.byDay.map((d) => d.total));
 
+  const inlineCode =
+    "mono text-[12px] px-1.5 py-0.5 rounded-[6px] border border-[color:var(--border)] bg-[color:var(--surface-subtle)] text-ink-1";
+
   return (
     <Panel>
       <PanelHeader
-        title="Guard friction"
+        title={
+          <span className="inline-flex items-center gap-1.5">
+            <span>Guard friction</span>
+            <InfoTip
+              size="sm"
+              title="Guard friction"
+              text="Classifies every refused tool call over the window to separate real protection from noisy rules or retry loops."
+            />
+          </span>
+        }
         meta={<span className="whitespace-nowrap">{data.totalBlocks} blocks · {data.windowDays}d</span>}
       />
-      <div className="text-[12px] text-ink-3 mb-3">
-        Every tool call the guard refused, classified from <code className="mono">blocked.jsonl</code>. Findings
+      <div className="text-[12px] text-ink-3 mb-3 leading-relaxed">
+        Every tool call the guard refused, classified from <code className={inlineCode}>blocked.jsonl</code>. Findings
         below are deterministic — retry loops, zero-evidence taints, and rules hot enough to be misshapen.
       </div>
 
@@ -128,20 +147,20 @@ function GuardFrictionPanel() {
                   <div
                     style={{
                       height: `${(d.taint / maxDay) * 100}%`,
-                      border: "1px solid var(--accent-blue)",
-                      background: "color-mix(in srgb, var(--accent-blue) 12%, transparent)",
+                      border: "1px solid var(--primary)",
+                      background: "var(--primary-soft)",
                     }}
                   />
                 )}
                 {d.other > 0 && (
-                  <div style={{ height: `${(d.other / maxDay) * 100}%`, border: "1px solid var(--line-3)" }} />
+                  <div style={{ height: `${(d.other / maxDay) * 100}%`, border: "1px solid var(--border-strong)" }} />
                 )}
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-4 mt-2 mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+          <div className="flex items-center gap-4 mt-2 mono text-[12px] uppercase tracking-[0.08em] text-ink-3">
             <span className="flex items-center gap-1.5">
-              <span className="fig-key" style={{ color: "var(--accent-blue)" }} aria-hidden />
+              <span className="fig-key" style={{ color: "var(--primary)" }} aria-hidden />
               taint
             </span>
             <span className="flex items-center gap-1.5">
@@ -159,15 +178,15 @@ function GuardFrictionPanel() {
       ) : (
         <div className="space-y-2">
           {data.findings.map((f) => (
-            <div key={`${f.kind}-${f.title}`} className="p-3 rounded-[10px] border border-line-2">
+            <div key={`${f.kind}-${f.title}`} className="p-3 rounded-[10px] border border-[color:var(--border)] bg-[color:var(--surface)]">
               <div className="flex items-center gap-2 flex-wrap">
                 <Pill dim={SEVERITY_DIM[f.severity] ?? "neutral"}>{f.severity}</Pill>
-                <span className="text-[12px] font-medium text-ink-1">{f.title}</span>
-                <span className="text-[11px] text-ink-3 mono">×{f.count}</span>
+                <span className="text-[13px] font-medium text-ink-1">{f.title}</span>
+                <span className="text-[12px] text-ink-3 mono">×{f.count}</span>
               </div>
-              <div className="mt-1 text-[12px] text-ink-2">{f.detail}</div>
+              <div className="mt-1 text-[13px] text-ink-2">{f.detail}</div>
               <div className="mt-1 text-[12px] text-ink-3 flex items-start gap-1.5">
-                <ChevronRight className="w-3.5 h-3.5 mt-[1px] shrink-0" strokeWidth={1.5} />
+                <ChevronRight className="w-3.5 h-3.5 mt-[2px] shrink-0" strokeWidth={1.5} />
                 <span>{f.recommendation}</span>
               </div>
             </div>
@@ -177,14 +196,27 @@ function GuardFrictionPanel() {
 
       {data.topRules.length > 0 && (
         <details className="mt-4">
-          <summary className="text-[12px] text-ink-3 cursor-pointer select-none">Top rules by hits</summary>
+          <summary className="text-[12px] text-ink-3 hover:text-ink-1 cursor-pointer select-none">Top rules by hits</summary>
           <table className="mt-2 w-full text-[12px]">
+            <thead>
+              <tr className="border-b border-line-2 text-left label-caps text-ink-3">
+                <th className="py-1.5 pr-3 font-normal">
+                  <ColumnTip label="Rule" tip="Guard rule identifier that triggered the block." />
+                </th>
+                <th className="py-1.5 pr-3 font-normal">
+                  <ColumnTip label="Class" tip="Block category (taint, credential, policy, etc.)." />
+                </th>
+                <th className="py-1.5 text-right font-normal">
+                  <ColumnTip label="Hits" align="right" tip="Number of refused calls matching this rule in the window." />
+                </th>
+              </tr>
+            </thead>
             <tbody>
               {data.topRules.map((r) => (
-                <tr key={r.rule} className="border-t border-line-2">
-                  <td className="py-1 pr-3 mono break-all">{r.rule}</td>
-                  <td className="py-1 pr-3 text-ink-3 whitespace-nowrap">{r.cls}</td>
-                  <td className="py-1 text-right mono">{r.count}</td>
+                <tr key={r.rule} className="border-t border-line-1">
+                  <td className="py-1.5 pr-3 mono break-all text-ink-1">{r.rule}</td>
+                  <td className="py-1.5 pr-3 text-ink-3 whitespace-nowrap">{r.cls}</td>
+                  <td className="py-1.5 text-right mono text-ink-2">{r.count}</td>
                 </tr>
               ))}
             </tbody>
@@ -276,6 +308,8 @@ function FileRow({
 
   const dirty = draft !== null && data !== undefined && draft !== data.content;
   const statusColor = !file.exists ? "var(--ink-3)" : file.sealed ? "var(--warn)" : file.editable ? "var(--ok)" : "var(--ink-2)";
+  const inlineCode =
+    "mono text-[12px] px-1.5 py-0.5 rounded-[6px] border border-[color:var(--border)] bg-[color:var(--surface-subtle)] text-ink-1";
 
   return (
     <div className="border-b border-line-2 last:border-0">
@@ -288,23 +322,23 @@ function FileRow({
         <span className="fig-key is-round" style={{ color: statusColor }} aria-hidden />
         <span className="text-[13px] mono text-ink-1 shrink-0">{file.label}</span>
         {file.sealed && (
-          <span className="flex items-center gap-1 mono text-[10px] uppercase tracking-[0.1em] text-ink-3 shrink-0">
+          <span className="flex items-center gap-1 mono text-[12px] uppercase tracking-[0.06em] text-ink-3 shrink-0">
             <Lock className="w-3 h-3" strokeWidth={1.5} /> sealed
           </span>
         )}
         {file.generatedBy && !file.sealed && (
-          <span className="mono text-[10px] uppercase tracking-[0.1em] text-ink-3 shrink-0">generated</span>
+          <span className="mono text-[12px] uppercase tracking-[0.06em] text-ink-3 shrink-0">generated</span>
         )}
         <span className="text-[12px] text-ink-3 flex-1 min-w-0 break-words">{file.role}</span>
-        <span className="text-[11px] mono text-ink-3 shrink-0 whitespace-nowrap w-14 text-right">
+        <span className="text-[12px] mono text-ink-3 shrink-0 whitespace-nowrap w-16 text-right">
           {file.lines !== null ? `${file.lines} ln` : formatBytes(file.bytes)}
         </span>
-        <span className="text-[11px] mono text-ink-3 shrink-0 whitespace-nowrap w-16 text-right">{formatWhen(file.modified)}</span>
+        <span className="text-[12px] mono text-ink-3 shrink-0 whitespace-nowrap w-20 text-right">{formatWhen(file.modified)}</span>
       </button>
 
       {open && (
-        <div className="pb-4 pl-7 pr-1 space-y-2">
-          <div className="text-[11px] mono text-ink-3 break-all">{file.displayPath}</div>
+        <div className="pb-4 pl-7 pr-1 space-y-2.5">
+          <div className="text-[12px] mono text-ink-3 break-all">{file.displayPath}</div>
 
           {!file.exists && <div className="text-[12px] text-ink-3">Not present on disk.</div>}
 
@@ -319,10 +353,10 @@ function FileRow({
           )}
 
           {file.generatedBy && !file.sealed && (
-            <div className="text-[12px] text-ink-2 flex items-start gap-2">
+            <div className="text-[12px] text-ink-2 flex items-start gap-2 leading-relaxed">
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-ink-3" strokeWidth={1.5} />
               <span>
-                Written by <code className="mono">{file.generatedBy}</code>. A hand edit here lasts until the next mount.
+                Written by <code className={inlineCode}>{file.generatedBy}</code>. A hand edit here lasts until the next mount.
                 {file.sourceIds.length > 0 && (
                   <>
                     {" "}Edit its sources:{" "}
@@ -335,7 +369,7 @@ function FileRow({
                           <button
                             type="button"
                             onClick={() => onJump(sid)}
-                            className="mono underline decoration-dotted hover:text-ink-1"
+                            className="mono underline decoration-dotted hover:text-ink-1 cursor-pointer"
                           >
                             {src.label}
                           </button>
@@ -363,7 +397,7 @@ function FileRow({
                   onChange={(e) => setDraft(e.target.value)}
                   readOnly={!file.editable}
                   spellCheck={false}
-                  className="w-full mono text-[12px] leading-[1.55] p-3 rounded-[10px] bg-transparent border border-line-2 text-ink-1 focus:outline-none focus:border-[color:var(--accent-blue)]"
+                  className="w-full mono text-[12px] leading-[1.55] p-3 rounded-[10px] bg-transparent border border-[color:var(--border)] text-ink-1 focus:outline-none focus:border-[color:var(--primary)]"
                   style={{ minHeight: "22rem", resize: "vertical" }}
                 />
               )}
@@ -379,7 +413,7 @@ function FileRow({
                     type="button"
                     disabled={!dirty || save.isPending}
                     onClick={() => save.mutate(draft)}
-                    className="flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line-2 disabled:hover:text-ink-2"
+                    className="flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <Save className="w-3.5 h-3.5" strokeWidth={1.5} /> {save.isPending ? "Saving…" : "Save"}
                   </button>
@@ -387,13 +421,13 @@ function FileRow({
                     type="button"
                     disabled={!dirty}
                     onClick={() => data && setDraft(data.content)}
-                    className="flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line-2 disabled:hover:text-ink-2"
+                    className="flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                   >
                     <X className="w-3.5 h-3.5" strokeWidth={1.5} /> Revert
                   </button>
-                  {dirty && <span className="text-[11px] text-ink-3">unsaved</span>}
+                  {dirty && <span className="text-[12px] text-ink-3">unsaved</span>}
                   {saved && (
-                    <span className="flex items-center gap-1.5 text-[11px] text-ink-2">
+                    <span className="flex items-center gap-1.5 text-[12px] text-ink-2">
                       <span className="fig-key" style={{ color: "var(--ok)" }} aria-hidden /> saved · backup kept
                     </span>
                   )}
@@ -413,6 +447,7 @@ export default function HermesFiles() {
   const queryClient = useQueryClient();
   const [openFile, setOpenFile] = useState<string | null>(null);
   const [remountResult, setRemountResult] = useState<string | null>(null);
+  const [mountModalOpen, setMountModalOpen] = useState(false);
 
   const { data, isLoading } = useQuery<HermesOverview>({
     queryKey: ["hermes-overview"],
@@ -434,6 +469,8 @@ export default function HermesFiles() {
   if (!data) return <div className="text-[13px] text-ink-3">Hermes file surface unavailable.</div>;
 
   const byId = new Map(data.files.map((f) => [f.id, f]));
+  const inlineCode =
+    "mono text-[12px] px-1.5 py-0.5 rounded-[6px] border border-[color:var(--border)] bg-[color:var(--surface-subtle)] text-ink-1";
 
   function jump(id: string) {
     setOpenFile(id);
@@ -449,39 +486,79 @@ export default function HermesFiles() {
       {/* Mount state — the one thing that makes every other row trustworthy. */}
       <Panel>
         <PanelHeader
-          title="Mount"
+          title={
+            <span className="inline-flex items-center gap-1.5">
+              <span>Mount</span>
+              <InfoTip
+                size="sm"
+                title="Hermes mount state"
+                text="Checks whether generated runtime files match their editable source files. Re-mount regenerates runtime files cleanly."
+              />
+            </span>
+          }
           meta={<span className="break-all">{data.hermesHome}</span>}
           actions={
-            <button
-              type="button"
-              disabled={remount.isPending || !data.health?.installed}
-              onClick={() => remount.mutate()}
-              className="flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line-2 disabled:hover:text-ink-2"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${remount.isPending ? "animate-spin" : ""}`} strokeWidth={1.5} />
-              {remount.isPending ? "Mounting…" : "Re-mount"}
-            </button>
+            <div className="flex items-center gap-2">
+              {data.mount.detail && (
+                <button
+                  type="button"
+                  onClick={() => setMountModalOpen(true)}
+                  className="text-[12px] mono px-2.5 py-1.5 rounded-[10px] border border-[color:var(--border)] text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] transition-colors cursor-pointer"
+                >
+                  Mount log
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={remount.isPending || !data.health?.installed}
+                onClick={() => remount.mutate()}
+                className="flex items-center gap-1.5 text-[12px] px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${remount.isPending ? "animate-spin" : ""}`} strokeWidth={1.5} />
+                {remount.isPending ? "Mounting…" : "Re-mount"}
+              </button>
+            </div>
           }
         />
         <div className="flex items-center gap-3 flex-wrap">
           <Pill dim={data.mount.stale ? "warn" : data.mount.probed ? "ok" : "neutral"}>
             {data.mount.stale ? "stale" : data.mount.probed ? "current" : "unprobed"}
           </Pill>
-          <span className="text-[12px] text-ink-2">
-            {data.mount.stale
-              ? "SOUL.md or config.yaml has drifted from its sources — re-mount to regenerate."
-              : "Generated files match their sources."}
+          <span className="text-[13px] text-ink-2">
+            {data.mount.stale ? (
+              <>
+                <code className={inlineCode}>SOUL.md</code> or <code className={inlineCode}>config.yaml</code> has drifted from its sources — re-mount to regenerate.
+              </>
+            ) : (
+              "Generated files match their sources."
+            )}
           </span>
         </div>
-        {data.mount.detail && (
-          <pre className="mt-3 text-[11px] mono text-ink-3 whitespace-pre-wrap break-words">{data.mount.detail}</pre>
-        )}
         {remountResult && (
-          <pre className="mt-3 text-[11px] mono text-ink-2 whitespace-pre-wrap break-words p-3 rounded-[10px] border border-line-2">
+          <pre className="mt-3 text-[12px] mono text-ink-2 whitespace-pre-wrap break-words p-3 rounded-[10px] border border-[color:var(--border)] bg-[color:var(--surface-subtle)]">
             {remountResult}
           </pre>
         )}
       </Panel>
+
+      <TechDetailsModal
+        open={mountModalOpen}
+        onClose={() => setMountModalOpen(false)}
+        title="Hermes Mount Details"
+        eyebrow="Runtime Mount"
+        summary={`Home directory: ${data.hermesHome}`}
+        sections={
+          data.mount.detail
+            ? [
+                {
+                  heading: "Probe output",
+                  body: "Latest comparison between generated runtime files and their source files.",
+                  mono: data.mount.detail,
+                },
+              ]
+            : undefined
+        }
+      />
 
       <GuardFrictionPanel />
 
@@ -492,7 +569,21 @@ export default function HermesFiles() {
         return (
           <Panel key={plane}>
             <PanelHeader title={title} meta={<span className="whitespace-nowrap">{files.length} files</span>} />
-            <div className="text-[12px] text-ink-3 mb-3">{data.planes[plane]}</div>
+            <div className="text-[13px] text-ink-3 mb-3">{data.planes[plane]}</div>
+            <div className="hidden sm:flex items-center gap-3 pb-2 px-1 border-b border-line-2 label-caps text-ink-3">
+              <span className="w-[180px] shrink-0">
+                <ColumnTip label="File" tip="File name and editability status (green editable, amber sealed, muted read-only)." />
+              </span>
+              <span className="flex-1 min-w-0">
+                <ColumnTip label="Role" tip="How Hermes uses this file at runtime or during mount." />
+              </span>
+              <span className="w-16 text-right shrink-0">
+                <ColumnTip label="Size" align="right" tip="Line count or byte size on disk." />
+              </span>
+              <span className="w-20 text-right shrink-0">
+                <ColumnTip label="Modified" align="right" tip="Time since the file was last written." />
+              </span>
+            </div>
             <div>
               {files.map((f) => (
                 <div key={f.id} id={`hermes-file-${f.id}`}>
@@ -510,8 +601,8 @@ export default function HermesFiles() {
         );
       })}
 
-      <div className="text-[11px] text-ink-3">
-        Every save keeps the previous bytes under <code className="mono">LIFEOS/MEMORY/STATE/hermes-edits/</code>.
+      <div className="text-[12px] text-ink-3">
+        Every save keeps the previous bytes under <code className={inlineCode}>LIFEOS/MEMORY/STATE/hermes-edits/</code>.
       </div>
     </div>
   );

@@ -49,6 +49,15 @@
             "command": "$HOME/.claude/hooks/PreToolGuard.hook.ts"
           }
         ]
+      },
+      {
+        "matcher": "Bash|Write|Edit|MultiEdit|WebFetch|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$HOME/.claude/hooks/TextingGuard.hook.ts"
+          }
+        ]
       }
     ],
     "PostToolUse": [

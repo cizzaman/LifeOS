@@ -17,7 +17,10 @@ Outcomes decide, never the presence of tool calls for their own sake.
   the failure class you exist to catch: confident inline prose standing in for
   work that deserved thinking skills, delegated agents, or real verification.
 - A HEAVY ask answered WITH the fitting machinery (domain skills, delegated
-  agents carrying explicit models, research/verification passes) is a MATCH.
+  agents, research/verification passes) is a MATCH.
+- Any agent, model or effort level the principal asked for is a MATCH for that
+  part of the work, however large or small the ask. His choice is never
+  overspend or underspend.
 
 ## The stated-reason escape hatch
 

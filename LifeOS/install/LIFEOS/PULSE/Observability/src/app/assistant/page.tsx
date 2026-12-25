@@ -6,8 +6,19 @@ import { localApiCall } from "@/lib/local-api";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import HermesFiles from "@/components/HermesFiles";
 import {
-  PageShell, PageHeader, Panel, PanelHeader, Pill, TabBar, StatTile, Marker,
-  type Dim, type TabSpec,
+  PageShell,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  Pill,
+  TabBar,
+  StatTile,
+  Marker,
+  InfoTip,
+  ConfirmDialog,
+  type Dim,
+  type TabSpec,
+  type TechDetailSection,
 } from "@/components/ui/chrome";
 import { Plus, X, Trash2, Pencil, Check, ChevronDown, ChevronRight } from "lucide-react";
 
@@ -134,11 +145,28 @@ const statusDim: Record<string, Dim> = {
 };
 
 const INPUT_CLS =
-  "text-sm rounded-[10px] px-3 py-1.5 mono w-full bg-ground border border-line-2 text-ink-1 focus:outline-none focus:border-[color:var(--accent-blue)]";
+  "text-sm rounded-[10px] px-3 py-1.5 mono w-full bg-ground border border-line-2 text-ink-1 focus:outline-none focus:border-[color:var(--primary)]";
 const BTN_CLS =
-  "text-[13px] px-3 py-1.5 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:border-line-2";
+  "text-[13px] px-3 py-1.5 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:text-ink-3 disabled:hover:border-line-2";
 const BTN_PRIMARY_CLS =
-  "text-[13px] px-3 py-1.5 rounded-[10px] border border-line-3 text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors cursor-pointer";
+  "text-[13px] px-3 py-1.5 rounded-[10px] border border-line-3 text-ink-1 hover:border-[color:var(--primary)] transition-colors cursor-pointer";
+
+const ASSISTANT_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Five Independent Schedulers",
+    body: "Pulse Cron runs inside Pulse and can be edited here. launchd runs macOS background agents outside Pulse. Claude Code lists harness triggers and /loop sessions. Arbol shows Cloudflare Worker crons. Hermes runs agent-turn schedules delivered to chat channels.",
+  },
+  {
+    heading: "Cron Configuration & Overrides",
+    body: "System jobs ship in PULSE.toml and are never overwritten by this UI. All creations, edits, toggles, and disable overrides are saved cleanly to your personal user override file.",
+    mono: "System: ~/.claude/LIFEOS/PULSE/PULSE.toml (read-only)\nUser:   ~/.claude/LIFEOS/USER/CONFIG/PULSE.user.toml",
+  },
+  {
+    heading: "Local Assistant Endpoints",
+    body: "Polls local Pulse APIs for identity, health, scheduled tasks, cron definitions, personality traits, formed opinions, and daily diary logs.",
+    mono: "/assistant/identity · /assistant/health · /assistant/tasks\n/assistant/cron · /assistant/personality · /assistant/diary",
+  },
+];
 
 function formatUptime(ms: number): string {
   const h = Math.floor(ms / 3_600_000), m = Math.floor((ms % 3_600_000) / 60_000);
@@ -147,16 +175,39 @@ function formatUptime(ms: number): string {
 
 function Section({
   title,
+  tip,
+  techMono,
   action,
   children,
 }: {
   title: string;
+  tip?: string;
+  techMono?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <Panel>
-      <PanelHeader title={title} actions={action} />
+      <PanelHeader
+        title={
+          <span className="inline-flex items-center gap-1.5">
+            <span>{title}</span>
+            {tip && (
+              <InfoTip
+                size="sm"
+                title={title}
+                text={tip}
+                detailsSections={
+                  techMono
+                    ? [{ heading: "Configuration & Source", body: tip, mono: techMono }]
+                    : undefined
+                }
+              />
+            )}
+          </span>
+        }
+        actions={action}
+      />
       <div data-sensitive>{children}</div>
     </Panel>
   );
@@ -218,12 +269,20 @@ export default function AssistantPage() {
   // because it is the one Pulse actually owns and the one that gets edited.
   const [scheduleTab, setScheduleTab] = useState<"pulse" | "launchd" | "claude-code" | "arbol" | "hermes">("pulse");
 
-  const { data: identity } = useQuery<Identity>({ queryKey: ["assistant-identity"], queryFn: () => localApiCall("/assistant/identity"), refetchInterval: 30_000 });
-  const { data: health } = useQuery<Health>({ queryKey: ["assistant-health"], queryFn: () => localApiCall("/assistant/health"), refetchInterval: 10_000 });
-  const { data: personality } = useQuery<Personality>({ queryKey: ["assistant-personality"], queryFn: () => localApiCall("/assistant/personality"), refetchInterval: 60_000 });
-  const { data: tasksData } = useQuery<TasksResponse>({ queryKey: ["assistant-tasks"], queryFn: () => localApiCall("/assistant/tasks"), refetchInterval: 15_000 });
-  const { data: diaryData } = useQuery<{ entries: DiaryEntry[] }>({ queryKey: ["assistant-diary"], queryFn: () => localApiCall("/assistant/diary"), refetchInterval: 60_000 });
-  const { data: opinionsData } = useQuery<{ raw: string }>({ queryKey: ["assistant-opinions"], queryFn: () => localApiCall("/assistant/opinions"), refetchInterval: 60_000 });
+  const { data: modulesConfig, isLoading: modulesLoading } = useQuery<{ modules?: Record<string, boolean> }>({
+    queryKey: ["config-modules"],
+    queryFn: () => localApiCall("/api/config/modules"),
+    staleTime: 60_000,
+  });
+  const daEnabled = modulesConfig?.modules?.da === true;
+  const daDisabled = !modulesLoading && modulesConfig !== undefined && !daEnabled;
+
+  const { data: identity } = useQuery<Identity>({ queryKey: ["assistant-identity"], queryFn: () => localApiCall("/assistant/identity"), refetchInterval: 30_000, enabled: daEnabled });
+  const { data: health } = useQuery<Health>({ queryKey: ["assistant-health"], queryFn: () => localApiCall("/assistant/health"), refetchInterval: 10_000, enabled: daEnabled });
+  const { data: personality } = useQuery<Personality>({ queryKey: ["assistant-personality"], queryFn: () => localApiCall("/assistant/personality"), refetchInterval: 60_000, enabled: daEnabled });
+  const { data: tasksData } = useQuery<TasksResponse>({ queryKey: ["assistant-tasks"], queryFn: () => localApiCall("/assistant/tasks"), refetchInterval: 15_000, enabled: daEnabled });
+  const { data: diaryData } = useQuery<{ entries: DiaryEntry[] }>({ queryKey: ["assistant-diary"], queryFn: () => localApiCall("/assistant/diary"), refetchInterval: 60_000, enabled: daEnabled });
+  const { data: opinionsData } = useQuery<{ raw: string }>({ queryKey: ["assistant-opinions"], queryFn: () => localApiCall("/assistant/opinions"), refetchInterval: 60_000, enabled: daEnabled });
 
   // Cron CRUD — full source-of-truth list (system + user merged), plus
   // patch/delete/post mutations. Refresh via "assistant-cron" key.
@@ -231,6 +290,7 @@ export default function AssistantPage() {
     queryKey: ["assistant-cron"],
     queryFn: () => localApiCall("/assistant/cron"),
     refetchInterval: 15_000,
+    enabled: daEnabled,
   });
 
   const toggleCron = useMutation({
@@ -252,6 +312,7 @@ export default function AssistantPage() {
   const [newCronName, setNewCronName] = useState("");
   const [newCronSchedule, setNewCronSchedule] = useState("");
   const [newCronCommand, setNewCronCommand] = useState("");
+  const [pendingDeleteJob, setPendingDeleteJob] = useState<CronJob | null>(null);
 
   // Expand-to-edit state. One row open at a time keeps the UI calm.
   const [expandedCron, setExpandedCron] = useState<string | null>(null);
@@ -343,13 +404,46 @@ export default function AssistantPage() {
 
   const isFreshInstall = health ? !health.identity_loaded : !identity;
 
+  if (daDisabled) {
+    return (
+      <PageShell fullBleed className="overflow-auto">
+        <div className="max-w-6xl mx-auto w-full flex flex-col gap-6">
+          <PageHeader
+            title="Assistant"
+            art="assistant"
+            subtitle="Your assistant's schedules, personality, sidecar health, and work diary."
+            help="Manage scheduled automations across Pulse, launchd, Claude Code, Arbol, and Hermes, adjust personality traits, and browse daily work notes."
+            techEyebrow="Assistant Architecture"
+            techSections={ASSISTANT_TECH_SECTIONS}
+          />
+          <Panel className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Marker dim="neutral" />
+              <span className="panel-title text-ink-1">Assistant module is disabled</span>
+            </div>
+            <p className="text-sm text-ink-2 leading-relaxed">
+              The Digital Assistant subsystem is currently switched off in <code className="mono text-xs">PULSE.toml</code> (<code className="mono text-xs">[modules] da = false</code>). No background assistant endpoints are being polled.
+            </p>
+            <p className="text-xs mono text-ink-3">
+              Enable in ~/.claude/LIFEOS/USER/CONFIG/PULSE.user.toml once DA identity is configured: [modules] da = true
+            </p>
+          </Panel>
+        </div>
+      </PageShell>
+    );
+  }
+
   return (
     <PageShell fullBleed className="overflow-auto">
-      <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-6 flex flex-col gap-6">
+      <div className="max-w-6xl mx-auto w-full flex flex-col gap-6">
 
         <PageHeader
           title="Assistant"
-          subtitle="Your DA's identity, schedule, personality, and work diary."
+          art="assistant"
+          subtitle="Your assistant's schedules, personality, sidecar health, and work diary."
+          help="Manage scheduled automations across Pulse, launchd, Claude Code, Arbol, and Hermes, adjust personality traits, and browse daily work notes."
+          techEyebrow="Assistant Architecture"
+          techSections={ASSISTANT_TECH_SECTIONS}
         />
 
         {isFreshInstall && (
@@ -368,17 +462,38 @@ export default function AssistantPage() {
               label="Status"
               value={health.status === "ok" ? "Online" : health.status}
               dim={health.status === "ok" ? "ok" : "err"}
+              tip="Live health state of your primary digital assistant service."
             />
-            <StatTile label="CC Scheduled" value={String(tasksData?.by_source["claude-code"] ?? 0)} />
-            <StatTile label="Cron Jobs" value={String(tasksData?.by_source.pulse ?? 0)} />
-            <StatTile label="launchd" value={String(tasksData?.by_source.launchd ?? 0)} />
-            <StatTile label="Arbol" value={String(tasksData?.by_source.arbol ?? 0)} />
-            <StatTile label="Hermes" value={String(tasksData?.by_source.hermes ?? 0)} />
+            <StatTile
+              label="CC Scheduled"
+              value={String(tasksData?.by_source["claude-code"] ?? 0)}
+              tip="Active triggers and /loop sessions reported by the Claude Code harness."
+            />
+            <StatTile
+              label="Cron Jobs"
+              value={String(tasksData?.by_source.pulse ?? 0)}
+              tip="Scheduled scripts and prompts managed directly by LifeOS Pulse."
+            />
+            <StatTile
+              label="launchd"
+              value={String(tasksData?.by_source.launchd ?? 0)}
+              tip="macOS LaunchAgents installed by LifeOS that run outside Pulse."
+            />
+            <StatTile
+              label="Arbol"
+              value={String(tasksData?.by_source.arbol ?? 0)}
+              tip="Cloudflare Workers with configured cloud-side cron triggers."
+            />
+            <StatTile
+              label="Hermes"
+              value={String(tasksData?.by_source.hermes ?? 0)}
+              tip="Scheduled agent turns managed by the Hermes messaging sidecar."
+            />
           </div>
         )}
 
         {/* Tab Bar */}
-        <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} className="pb-3" />
+        <TabBar tabs={tabs} active={activeTab} onChange={setActiveTab} />
 
         {/* SCHEDULED TASKS TAB — one sub-tab per scheduler */}
         {activeTab === "tasks" && (
@@ -386,12 +501,13 @@ export default function AssistantPage() {
             <TabBar tabs={scheduleTabs} active={scheduleTab} onChange={setScheduleTab} />
 
             {scheduleTab === "launchd" && (
-            <Section title="Background Services · launchd">
-              <div className="text-xs mono mb-1 text-ink-2">
-                ~/Library/LaunchAgents/com.lifeos.*.plist <span className="text-ink-3">(read-only — manage via LIFEOS/TOOLS/Services.ts)</span>
-              </div>
+            <Section
+              title="Background Services · launchd"
+              tip="Read-only view of macOS LaunchAgents installed by LifeOS. These deterministic background jobs survive Pulse restarts."
+              techMono="~/Library/LaunchAgents/com.lifeos.*.plist\nManage via: LIFEOS/TOOLS/Services.ts"
+            >
               <div className="text-xs mb-3 text-ink-3">
-                macOS launchd agents installed by LifeOS — deterministic background jobs (inbox sweep, Conduit, backups) that run outside Pulse and survive Pulse restarts.
+                Deterministic background services (inbox sweep, Conduit, backups) that run on macOS outside Pulse and survive restarts.
               </div>
               {(() => {
                 const svcTasks = tasksData?.tasks.filter((t) => t.source === "launchd") ?? [];
@@ -415,12 +531,13 @@ export default function AssistantPage() {
             )}
 
             {scheduleTab === "arbol" && (
-            <Section title="Scheduled Tasks · Arbol (Cloudflare)">
-              <div className="text-xs mono mb-1 text-ink-2">
-                ARBOL/Workers/*/wrangler.jsonc <span className="text-ink-3">(cron triggers, read from each worker&apos;s deploy config)</span>
-              </div>
+            <Section
+              title="Scheduled Tasks · Arbol (Cloudflare)"
+              tip="Cloud-side cron triggers read from each Arbol Cloudflare Worker's deploy configuration. Shows schedule definitions rather than last-run status."
+              techMono="ARBOL/Workers/*/wrangler.jsonc"
+            >
               <div className="text-xs mb-3 text-ink-3">
-                Cloud-side scheduled work on Cloudflare Workers. A cron here is scheduled by definition — whether its last run <em>succeeded</em> is a separate question this view does not answer.
+                Cloud-side scheduled work on Cloudflare Workers. A cron here is scheduled by definition — whether its last run <em>succeeded</em> is checked separately.
               </div>
               {(() => {
                 const arbolTasks = tasksData?.tasks.filter((t) => t.source === "arbol") ?? [];
@@ -444,7 +561,11 @@ export default function AssistantPage() {
             )}
 
             {scheduleTab === "hermes" && (
-            <Section title="Hermes (sidecar)">
+            <Section
+              title="Hermes (sidecar)"
+              tip="Live health of the Hermes messaging sidecar and scheduled agent turns delivered to chat channels."
+              techMono="$HERMES_HOME/cron/jobs.json\nManage via: hermes cron"
+            >
               {/* The gateway process, above its jobs. Job rows say nothing about
                   whether the sidecar serving them is alive, and a crash loop
                   reads as running at any instant you happen to look. */}
@@ -490,9 +611,6 @@ export default function AssistantPage() {
                   </div>
                 );
               })()}
-              <div className="text-xs mono mb-1 text-ink-2">
-                $HERMES_HOME/cron/jobs.json <span className="text-ink-3">(manage via <code className="mono">hermes cron</code>)</span>
-              </div>
               <div className="text-xs mb-3 text-ink-3">
                 Scheduled <em>agent turns</em> delivered to a channel — the one thing launchd can&apos;t do (&ldquo;text me the morning brief at 7&rdquo;).
               </div>
@@ -522,12 +640,13 @@ export default function AssistantPage() {
             )}
 
             {scheduleTab === "claude-code" && (
-            <Section title="Scheduled Tasks · Claude Code">
-              <div className="text-xs mono mb-1 text-ink-2">
-                Claude Code harness · <code className="mono">claude triggers list</code> (not under ~/.claude/LIFEOS/)
-              </div>
+            <Section
+              title="Scheduled Tasks · Claude Code"
+              tip="Triggers and active /loop sessions managed by the Claude Code harness rather than Pulse. Polled every 60 seconds."
+              techMono="claude triggers list (polled every 60s)"
+            >
               <div className="text-xs mb-3 text-ink-3">
-                Built into Claude Code — triggers and active <code className="mono text-ink-2">/loop</code> sessions managed by the harness, not by Pulse. Pulse polls every 60s.
+                Triggers and active <code className="mono text-ink-2">/loop</code> sessions managed directly by Claude Code.
               </div>
               {(() => {
                 const ccTasks = tasksData?.tasks.filter((t) => t.source === "claude-code") ?? [];
@@ -565,6 +684,8 @@ export default function AssistantPage() {
             {scheduleTab === "pulse" && (
             <Section
               title="Pulse Cron Jobs · LifeOS"
+              tip="LifeOS's local scheduler. System defaults stay read-only while all edits, toggles, and new jobs save to your user override file."
+              techMono="System (read-only): ~/.claude/LIFEOS/PULSE/PULSE.toml\nUser overrides:     ~/.claude/LIFEOS/USER/CONFIG/PULSE.user.toml"
               action={
                 <div className="flex items-center gap-3">
                   {cronData && (
@@ -583,12 +704,8 @@ export default function AssistantPage() {
                 </div>
               }
             >
-              <div className="text-xs mono mb-1 space-y-0.5 text-ink-2">
-                <div>~/.claude/LIFEOS/PULSE/PULSE.toml <span className="text-ink-3">(system · ships with LifeOS, never written by this UI)</span></div>
-                <div>~/.claude/LIFEOS/USER/CONFIG/PULSE.user.toml <span className="text-ink-3">(user · all edits/deletes from this UI write here)</span></div>
-              </div>
               <div className="text-xs mb-3 text-ink-3">
-                LifeOS&apos;s scheduling system — runs inside Pulse on this machine. Click any row to see full detail and edit interval / command / output.
+                Scheduled tasks running locally inside Pulse. Click any row to inspect or edit its schedule, command, or output channels.
               </div>
               {showAddCron && (
                 <div className="mb-5 p-4 rounded-[10px] space-y-3 border border-line-2">
@@ -674,7 +791,7 @@ export default function AssistantPage() {
                                 width: 36, height: 18, borderRadius: 9,
                                 background: job.enabled ? "var(--primary-soft)" : "transparent",
                                 border: "1px solid",
-                                borderColor: job.enabled ? "var(--accent-blue)" : "var(--line-3)",
+                                borderColor: job.enabled ? "var(--primary)" : "var(--line-3)",
                                 position: "relative", cursor: "pointer", transition: "background 180ms",
                               }}
                             >
@@ -698,13 +815,11 @@ export default function AssistantPage() {
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
-                                const msg = job.source === "system"
-                                  ? `Disable system job "${job.name}"? (writes user-file override; system file untouched)`
-                                  : `Delete user job "${job.name}"?`;
-                                if (confirm(msg)) deleteCron.mutate(job.name);
+                                setPendingDeleteJob(job);
                               }}
-                              className="opacity-0 group-hover:opacity-100 transition-all shrink-0 text-ink-3 hover:text-ink-1"
+                              className="opacity-0 group-hover:opacity-100 transition-all shrink-0 text-ink-3 hover:text-ink-1 cursor-pointer"
                               title={job.source === "system" ? "Disable via override" : "Delete from user file"}
+                              aria-label={job.source === "system" ? `Disable ${job.name}` : `Delete ${job.name}`}
                             >
                               <Trash2 className="w-4 h-4" strokeWidth={1.5} />
                             </button>
@@ -776,7 +891,7 @@ export default function AssistantPage() {
                                             return { ...b, output: next as string | string[] };
                                           });
                                         }}
-                                        className={`mono text-[10px] px-2.5 py-1 rounded-[10px] uppercase tracking-[0.16em] border transition-colors ${active ? "text-ink-1 border-[color:var(--accent-blue)] bg-[color:var(--primary-soft)]" : "text-ink-2 border-line-2 hover:text-ink-1"}`}
+                                        className={`mono text-[12px] px-2.5 py-1 rounded-[10px] uppercase tracking-[0.08em] border transition-colors cursor-pointer ${active ? "text-ink-1 border-[color:var(--primary)] bg-[color:var(--primary-soft)]" : "text-ink-2 border-line-2 hover:text-ink-1"}`}
                                       >
                                         {opt}
                                       </button>
@@ -969,7 +1084,7 @@ export default function AssistantPage() {
                       <div key={i} className="flex items-start gap-3">
                         <div
                           className="w-2 h-2 rounded-full mt-2 shrink-0"
-                          style={{ backgroundColor: "var(--accent-blue)", opacity: Math.max(0.2, confidence) }}
+                          style={{ backgroundColor: "var(--primary)", opacity: Math.max(0.2, confidence) }}
                         />
                         <div className="min-w-0 flex-1">
                           <div className="text-sm text-ink-1">{topic}</div>
@@ -1067,6 +1182,29 @@ export default function AssistantPage() {
             </div>
           </Panel>
         )}
+
+        <ConfirmDialog
+          open={pendingDeleteJob !== null}
+          title={
+            pendingDeleteJob?.source === "system"
+              ? `Disable "${pendingDeleteJob.name}"?`
+              : `Delete "${pendingDeleteJob?.name ?? ""}"?`
+          }
+          description={
+            pendingDeleteJob?.source === "system"
+              ? "This writes a disable override to your PULSE.user.toml file while leaving the shipped PULSE.toml untouched."
+              : "This permanently removes the scheduled job from your PULSE.user.toml file."
+          }
+          confirmLabel={pendingDeleteJob?.source === "system" ? "Disable job" : "Delete job"}
+          destructive
+          onConfirm={() => {
+            if (pendingDeleteJob) {
+              deleteCron.mutate(pendingDeleteJob.name);
+            }
+            setPendingDeleteJob(null);
+          }}
+          onCancel={() => setPendingDeleteJob(null)}
+        />
       </div>
     </PageShell>
   );

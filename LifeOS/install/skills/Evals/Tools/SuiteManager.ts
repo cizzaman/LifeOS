@@ -7,7 +7,8 @@
 import type { EvalSuite, EvalType, SaturationStatus, EvalRun, Task } from '../Types/index.ts';
 import { existsSync, mkdirSync, readdirSync, writeFileSync, readFileSync } from 'fs';
 import { join, basename } from 'path';
-import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+const parseYaml = (text: string) => Bun.YAML.parse(text);
+const stringifyYaml = (value: unknown) => Bun.YAML.stringify(value, null, 2);
 import { parseArgs } from 'util';
 
 const EVALS_DIR = join(import.meta.dir, '..');

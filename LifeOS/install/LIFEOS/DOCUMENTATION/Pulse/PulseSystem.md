@@ -50,7 +50,7 @@ Each subsystem runs in its own crash-isolated loop within the single Pulse proce
 | **Doctor** | Read-only System Health surface (2026-07-12, #1461). Serves `GET /api/doctor` → `{ manifest, heartbeat, reconcile }` from the advisory caches written by `LIFEOS/TOOLS/Doctor.ts`; shells `Doctor.ts --reconcile` (30s cache). Holds zero truth of its own. Rendered by `SystemHealthPanel.tsx` on the **System → Hooks** page: capability states + fix commands, doctor heartbeat age (red past 7 days — a dead checker must be loud), and hook reconciliation. Diagnostic register, no scores. | `modules/doctor.ts` |
 | **Evals** | Surfaces standing eval-suite status — reads `MEMORY/STATE/Evals-Results/<suite>/latest.json` (written by EvalRunner / ConfigEvalOnChange) and returns each suite's headline pass^k and mean score. | `modules/evals.ts` |
 | **Example** | Copy-and-rename template for writing your own Pulse module. Ships as documentation-by-example, not a live surface. | `modules/example-module.ts` |
-| **Hooks** | Skill-guard and agent-guard validation — the two Pulse HTTP hook routes (`/hooks/skill-guard`, `/hooks/agent-guard`). | `modules/hooks.ts` |
+| **Hooks** | Skill-guard validation and agent-spawn counting — the two Pulse HTTP hook routes (`/hooks/skill-guard`, `/hooks/agent-guard`). | `modules/hooks.ts` |
 | **Hypotheses** | API for the proactive deriver review queue. Parses the hypothesis files the nightly `LearningPatternSynthesis.ts --hypothesize` run writes. | `modules/hypotheses.ts` |
 | **iMessage** | SQLite polling bot with claude-agent-sdk sessions (absorbed from the iMessage bot, disabled by default). Owns the `IMESSAGE_DIRECTIVE` system-prompt override for the chat surface. | `modules/imessage.ts` |
 | **Ledger** | Read-only surface over the change-tracking system (versions, update registry, deploy events). Composes from local files, each probe fail-soft. | `modules/ledger.ts` |
@@ -590,7 +590,7 @@ bun run checks/github.ts
 │   ├── state.ts              # Atomic state persistence
 │   └── spawn.ts              # Script and Claude process spawning
 ├── modules/
-│   ├── hooks.ts              # Skill-guard + agent-guard validation
+│   ├── hooks.ts              # Skill-guard validation + agent-spawn count
 │   ├── siri.ts               # Siri bridge chat surface
 │   ├── wiki.ts               # Wiki/docs API — indexer, search, backlinks, graph
 │   ├── user-index.ts         # LifeOS biography indexer (LIFEOS/USER tree)
@@ -625,6 +625,10 @@ bun run checks/github.ts
 ## iPhone Widget
 
 `PULSE/Widgets/AiLimits.js` is a Scriptable widget for the iPhone home and lock screen. It reads `GET /api/usage/limits` over Tailscale and shows Claude (5h, 7d) and Codex usage with time to reset. Setup: `PULSE/Widgets/README.md`.
+
+The Claude figures come from `usage-cache.json`, which the `UpdateCounts` hook writes at SessionEnd. Because long sessions can leave it hours old, `/api/usage/limits` re-runs the hook handler in a subprocess when the cache is older than 10 minutes, missing, or past a window reset (at most every 5 minutes; `?refresh=1` lowers both limits to 1 minute). A window past its reset without new figures is returned as `pct: null, expired: true`, and a provider with figures older than 10 minutes has `stale: true`. `TOOLS/ContinuousRunner.ts` asks with `?refresh=1` and ignores expired windows and figures older than 15 minutes.
+
+The handler runs with only `PATH`, `HOME` and `LIFEOS_DIR`, writes both files atomically, and records each attempt in `usage-refresh.json` (HTTP status and a fixed reason, never the token). When the latest attempt failed after the cache was written, Claude gets `refreshError: { at, status, reason }`, which the runner lists under Ignored in its digest. Pulse never renews the OAuth access token; Claude Code does that while a session runs. If no session has used the default config dir within the token's lifetime (8 h), every refresh fails with "access token expired" until one does, and the figures stay stale. A refresh is an outgoing call and a file write, also for a GET in read-only mode. `/api/usage/limits` is kept out of the `http.slow` log because it may wait up to 6 s on purpose. The widget shows an unknown window as «–», never 0 %.
 
 ---
 
@@ -674,12 +678,12 @@ Pulse includes an integrated HTTP hook validation server as the `hooks` module (
 | Route | Method | Purpose |
 |-------|--------|---------|
 | `/hooks/skill-guard` | POST | Blocks false-positive skill invocations (e.g., `keybindings-help` triggered by position bias) |
-| `/hooks/agent-guard` | POST | Foreground agents: warns "consider run_in_background: true". Background agents: injects watchdog Monitor reminder (`Tools/AgentWatchdog.ts`) to detect hung agents via tool-activity.jsonl silence. |
+| `/hooks/agent-guard` | POST | Counts agent spawns for `/health`. Returns nothing to the session: no foreground warning, no watchdog reminder (removed 2026-10-24; foreground or background is the principal's call). |
 | `/health` | GET | Returns unified status: Pulse jobs + module health + hook stats |
 
 ### Behavior
 
-- **Fail-open:** If Pulse is unreachable, Claude Code treats hooks as non-blocking success. This is acceptable for skill-guard (minor annoyance) and agent-guard (warning only). These Pulse HTTP routes are the ONLY implementation — the standalone `.hook.ts` files (`SkillGuard.hook.ts`, `AgentExecutionGuard.hook.ts`) were deleted.
+- **Fail-open:** If Pulse is unreachable, Claude Code treats hooks as non-blocking success. This is acceptable for skill-guard (minor annoyance) and agent-guard (counting only). These Pulse HTTP routes are the ONLY implementation — the standalone `.hook.ts` files (`SkillGuard.hook.ts`, `AgentExecutionGuard.hook.ts`) were deleted.
 - **Security hooks stay as command hooks:** `Safety.hook.ts` runs in-process (no network) for its permission classification. HTTP hooks would fail-open on connection failure, which is unacceptable for security operations.
 - **Port:** 31337 (shared with all Pulse modules), bound to 127.0.0.1 only.
 
@@ -773,7 +777,7 @@ The observability module serves all dashboard data. Full API reference with all 
 | Wiki | `/api/wiki`, `/api/wiki/search`, `/api/wiki/graph` | System docs, full-text search, knowledge graph (wikilink-based; CLI `KnowledgeGraph.ts` provides richer graph with tags + related fields) |
 | DA | `/assistant/*` | Identity, tasks, diary, opinions, personality |
 | Voice | `/notify`, `/voice` | ElevenLabs TTS notifications |
-| Hook Validation | `/hooks/skill-guard`, `/hooks/agent-guard` | PreToolUse HTTP hooks for Skill/Agent validation |
+| Hook Validation | `/hooks/skill-guard`, `/hooks/agent-guard` | PreToolUse HTTP hooks: Skill validation, Agent spawn count |
 | Synapse | `/api/synapse` | Input routing composite: amber-ledger worker stats, KNOWLEDGE save counts, X-bookmark counts (KV + local), per-path sheet sends — served by `modules/synapse.ts`, 60s cache |
 | Ledger | `/api/ledger` | Change-tracking read surface: current versions (umbrella + Algorithm + system prompt), SYSTEMUPDATES registry rollups + latest entries, estate deploy events (`deploys.jsonl`), integrity stamp, version drift — served by `modules/ledger.ts`, 60s cache, all probes fail-soft. Page `/ledger` (systemNav, 2026-07-19). Canonical doc: `LIFEOS/DOCUMENTATION/Ledger/LedgerSystem.md` |
 | Gear | `/api/assets` | Inventory surface over `USER/GEAR.md` (structured `gear.sections`: categories → subgroups → items, prose notes, TODO stubs) + named topology-snapshot devices — served by `modules/assets.ts`, parsed per request, zero data in code. Page `/gear` (tier1 GEAR tab, 2026-07-16; `/assets` redirects) |

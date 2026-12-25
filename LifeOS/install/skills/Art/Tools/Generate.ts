@@ -25,8 +25,10 @@ for (const __k of ["LIFEOS_DIR", "LIFEOS_CONFIG_DIR", "PROJECTS_DIR"]) {
 import Replicate from "replicate";
 import { GoogleGenAI } from "@google/genai";
 import { writeFile, readFile } from "node:fs/promises";
-import { extname, resolve } from "node:path";
-import { getDAName } from "../../../hooks/lib/identity";
+import { extname, join, resolve } from "node:path";
+import { homedir } from "node:os";
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude/hooks.
+const { getDAName } = await import(join(process.env.HOME ?? homedir(), ".claude/hooks/lib/identity.ts"));
 
 // ============================================================================
 // Environment Loading

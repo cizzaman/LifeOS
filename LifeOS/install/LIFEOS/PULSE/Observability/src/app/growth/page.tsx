@@ -11,7 +11,15 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
-import { PageShell, PageHeader, Panel, StatTile } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  StatTile,
+  InfoTip,
+  Marker,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
 
 interface GrowthData {
   generatedAt: string;
@@ -40,18 +48,31 @@ interface GrowthData {
   errors: string[];
 }
 
-// One series per chart, so one colour: the teal.
-const SERIES = "var(--accent-blue)";
+// Single-series chart color mapped to the validated theme viz palette.
+const SERIES = "var(--viz-1)";
 
 const CHART_TOOLTIP = {
   background: "var(--surface-1)",
   border: "1px solid var(--line-3)",
   borderRadius: 10,
   fontFamily: "var(--font-mono)",
-  fontSize: 11,
+  fontSize: 12,
   color: "var(--ink-1)",
 };
-const AXIS_TICK = { fill: "var(--ink-3)", fontSize: 10, fontFamily: "var(--font-mono)" };
+const AXIS_TICK = { fill: "var(--ink-3)", fontSize: 12, fontFamily: "var(--font-mono)" };
+
+const GROWTH_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Growth Endpoint",
+    body: "Aggregates live audience metrics from configured newsletter, video, and web analytics connectors.",
+    mono: "GET /api/life/growth",
+  },
+  {
+    heading: "Connected Providers & Credentials",
+    body: "Optional connectors activate automatically when their API credentials are present in your local environment file.",
+    mono: "Newsletter: BEEHIIV_API_KEY, BEEHIIV_PUB_ID\nYouTube:    GOOGLE_API_KEY (YouTube Data API v3)\nWeb:        CLOUDFLARE_API_TOKEN (Account Analytics Read)\nFile:       ~/.claude/.env",
+  },
+];
 
 function fmt(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
@@ -68,8 +89,13 @@ function Hero({ nl }: { nl: NonNullable<GrowthData["newsletter"]> }) {
     <Panel>
       <div className="flex items-start gap-6 flex-wrap">
         <div className="flex-1 min-w-0">
-          <div className="label-caps mb-4">
-            Audience Growth
+          <div className="flex items-center gap-2 mb-4">
+            <span className="label-caps">Audience Growth</span>
+            <InfoTip
+              size="sm"
+              title="Audience Growth"
+              text="Daily and rolling newsletter signups, total active readers across free and paid tiers, and engagement benchmarks."
+            />
           </div>
           <div className="flex items-baseline gap-8 flex-wrap">
             <div>
@@ -111,9 +137,14 @@ function TrendChart({ nl }: { nl: NonNullable<GrowthData["newsletter"]> }) {
   const data = nl.dailyTrend.map((d) => ({ ...d, label: mmdd(d.date) }));
   return (
     <section>
-      <h2 className="label-caps mb-4">
-        New Subscribers · 30 Days
-      </h2>
+      <div className="flex items-center gap-2 mb-4">
+        <h2 className="label-caps">New Subscribers · 30 Days</h2>
+        <InfoTip
+          size="sm"
+          title="30-Day Signup Trend"
+          text="Daily new newsletter subscribers added over the past 30 days."
+        />
+      </div>
       <Panel>
         <div style={{ height: 260 }}>
           <ResponsiveContainer width="100%" height="100%">
@@ -142,9 +173,14 @@ function Channels({ nl }: { nl: NonNullable<GrowthData["newsletter"]> }) {
   if (rows.length === 0) return null;
   return (
     <section>
-      <h2 className="label-caps mb-4">
-        Where They Came From · 30 Days
-      </h2>
+      <div className="flex items-center gap-2 mb-4">
+        <h2 className="label-caps">Where They Came From · 30 Days</h2>
+        <InfoTip
+          size="sm"
+          title="Acquisition Channels"
+          text="Top referral and UTM sources driving new newsletter signups over the last 30 days."
+        />
+      </div>
       <Panel>
         <div style={{ height: 200 }}>
           <ResponsiveContainer width="100%" height="100%">
@@ -195,10 +231,17 @@ export default function GrowthPage() {
   if (error) {
     return (
       <PageShell>
-        <PageHeader title="Growth" subtitle="Audience across newsletter, YouTube, and web." />
+        <PageHeader
+          title="Growth"
+          art="growth"
+          subtitle="Audience momentum across newsletter, YouTube, and web."
+          help="Tracks daily and 30-day newsletter subscriber growth, acquisition channels, YouTube reach, and web traffic."
+          techEyebrow="Growth Connectors"
+          techSections={GROWTH_TECH_SECTIONS}
+        />
         <Panel>
           <h2 className="flex items-center gap-2 label-caps text-ink-1 mb-2">
-            <span className="fig-key" style={{ color: "var(--err)" }} aria-hidden />
+            <Marker dim="err" />
             Failed to load growth
           </h2>
           <p className="text-sm text-ink-2">{error}</p>
@@ -209,7 +252,14 @@ export default function GrowthPage() {
   if (!data) {
     return (
       <PageShell>
-        <PageHeader title="Growth" subtitle="Audience across newsletter, YouTube, and web." />
+        <PageHeader
+          title="Growth"
+          art="growth"
+          subtitle="Audience momentum across newsletter, YouTube, and web."
+          help="Tracks daily and 30-day newsletter subscriber growth, acquisition channels, YouTube reach, and web traffic."
+          techEyebrow="Growth Connectors"
+          techSections={GROWTH_TECH_SECTIONS}
+        />
         <div className="text-sm text-ink-2">Loading Growth…</div>
       </PageShell>
     );
@@ -221,7 +271,11 @@ export default function GrowthPage() {
     <PageShell>
       <PageHeader
         title="Growth"
-        subtitle="Audience across newsletter, YouTube, and web."
+        art="growth"
+        subtitle="Audience momentum across newsletter, YouTube, and web."
+        help="Tracks daily and 30-day newsletter subscriber growth, acquisition channels, YouTube reach, and web traffic."
+        techEyebrow="Growth Connectors"
+        techSections={GROWTH_TECH_SECTIONS}
         actions={
           <div className="text-xs text-ink-3 mono">
             {data.generatedAt && (
@@ -243,7 +297,7 @@ export default function GrowthPage() {
       ) : (
         <Panel>
           <h2 className="label-caps text-ink-1 mb-2">Newsletter not connected</h2>
-          <p className="text-sm text-ink-2">Set BEEHIIV_API_KEY and BEEHIIV_PUB_ID in ~/.claude/.env.</p>
+          <p className="text-sm text-ink-2">Connect your newsletter provider in Details to populate subscriber trends.</p>
         </Panel>
       )}
 
@@ -251,31 +305,43 @@ export default function GrowthPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         {data.youtube ? (
           <StatTile
+            dim="creative"
             label="YouTube"
             value={fmt(data.youtube.subscribers)}
             sub={`${fmt(data.youtube.totalViews)} views · ${data.youtube.videoCount} videos`}
+            tip="Total YouTube channel subscribers, with lifetime views and published video count below."
           />
         ) : (
           <NotConnected label="YouTube" envVar="GOOGLE_API_KEY" note="Enable YouTube Data API v3 on this key's project." />
         )}
         {data.web ? (
           <StatTile
+            dim="blue"
             label={`Web traffic (${data.web.range})`}
             value={fmt(data.web.pageviews)}
             sub={`${fmt(data.web.visitors)} visitors`}
+            tip="Total website pageviews and unique visitors recorded over the active analytics window."
           />
         ) : (
           <NotConnected label="Web traffic" envVar="CLOUDFLARE_API_TOKEN" note="Needs Account Analytics Read scope." />
         )}
         {nl && (
           <StatTile
+            dim="ok"
             label="List health"
             value={`${nl.openRate}%`}
             sub={`open · ${nl.clickRate}% click · ${nl.premium.toLocaleString()} premium`}
+            tip="Average newsletter open rate, click-through rate, and paid premium subscriber count."
           />
         )}
         {nl && (
-          <StatTile label="Free / Premium" value={fmt(nl.free)} sub={`free · ${nl.premium.toLocaleString()} premium`} />
+          <StatTile
+            dim="freedom"
+            label="Free / Premium"
+            value={fmt(nl.free)}
+            sub={`free · ${nl.premium.toLocaleString()} premium`}
+            tip="Breakdown of active newsletter readers between free subscribers and paid members."
+          />
         )}
       </div>
     </PageShell>

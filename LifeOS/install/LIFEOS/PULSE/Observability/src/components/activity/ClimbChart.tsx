@@ -31,10 +31,10 @@ interface XY {
 }
 
 const RIBBON_COLORS: Record<string, string> = {
-  e: "var(--accent-blue)", // exploring
-  b: "var(--money)", // building
-  v: "var(--health)", // verifying
-  d: "var(--relationships)", // delegating
+  e: "var(--viz-1)", // exploring
+  b: "var(--viz-3)", // building
+  v: "var(--viz-good)", // verifying
+  d: "var(--viz-4)", // delegating
   o: "var(--ink-3)", // other
 };
 
@@ -133,7 +133,7 @@ export default function ClimbChart({ state, variant }: ClimbChartProps) {
       }));
   }, [state.activity, variant, start, end, W, PAD]);
 
-  const lineColor = climbComplete || state.active ? "var(--accent-blue)" : "var(--ink-3)";
+  const lineColor = climbComplete || state.active ? "var(--primary)" : "var(--ink-3)";
 
   if (variant === "mini") {
     return (
@@ -157,15 +157,15 @@ export default function ClimbChart({ state, variant }: ClimbChartProps) {
           const y = H - PAD - (count / maxTotal) * (H - PAD * 2);
           return (
             <g key={i}>
-              <line x1={PAD} x2={W - PAD} y1={y} y2={y} stroke="var(--line-1)" strokeWidth={1} strokeDasharray="2 4" />
-              <text x={W - PAD + 2} y={y + 3} fontSize={8} fill="var(--ink-3)" fontFamily="var(--font-mono)">
+              <line x1={PAD} x2={W - PAD} y1={y} y2={y} stroke="var(--chart-grid)" strokeWidth={1} strokeDasharray="2 4" />
+              <text x={W - PAD + 2} y={y + 4} fontSize={12} fill="var(--chart-axis)" fontFamily="var(--font-mono)">
                 {count}
               </text>
             </g>
           );
         })}
         {/* hill silhouette — total claims */}
-        <path d={totalPath} fill="none" stroke="var(--line-3)" strokeWidth={1} strokeDasharray="3 3" />
+        <path d={totalPath} fill="none" stroke="var(--border-strong)" strokeWidth={1} strokeDasharray="3 3" />
         {/* the ascent — closed claims */}
         <path d={doneArea} fill={lineColor} opacity={0.1} />
         <path d={donePath} fill="none" stroke={lineColor} strokeWidth={1.5} strokeLinejoin="round" />
@@ -173,9 +173,9 @@ export default function ClimbChart({ state, variant }: ClimbChartProps) {
         {addMarkers.map((m, i) => (
           <text
             key={i}
-            x={Math.min(m.x + 3, W - PAD - 14)}
-            y={Math.max(m.y - 4, PAD + 8)}
-            fontSize={9}
+            x={Math.min(m.x + 3, W - PAD - 18)}
+            y={Math.max(m.y - 4, PAD + 12)}
+            fontSize={12}
             fill="var(--ink-2)"
             fontFamily="var(--font-mono)"
           >
@@ -193,12 +193,12 @@ export default function ClimbChart({ state, variant }: ClimbChartProps) {
         {climbComplete && (
           <text
             x={W - PAD - 4}
-            y={PAD + 8}
-            fontSize={9}
+            y={PAD + 12}
+            fontSize={12}
             textAnchor="end"
             fill="var(--ink-2)"
             fontFamily="var(--font-mono)"
-            letterSpacing="0.16em"
+            letterSpacing="0.08em"
           >
             {LIFECYCLE_META.cairn.label.toUpperCase()}
           </text>
@@ -209,7 +209,7 @@ export default function ClimbChart({ state, variant }: ClimbChartProps) {
       {ribbon.length > 0 && (
         <svg
           viewBox={`0 0 ${W} ${RIBBON_H}`}
-          className="w-full mt-0.5"
+          className="w-full mt-1"
           style={{ maxHeight: RIBBON_H }}
           aria-label="Tool activity per minute"
         >
@@ -237,17 +237,15 @@ export default function ClimbChart({ state, variant }: ClimbChartProps) {
               </g>
             );
           })}
-          <text x={PAD} y={8} fontSize={7} fill="var(--ink-3)" fontFamily="var(--font-mono)" letterSpacing="0.16em">
-            ACTIVITY
-          </text>
         </svg>
       )}
       {ribbon.length > 0 && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2">
+          <span className="label-caps text-ink-3">Activity</span>
           {(["e", "b", "v", "d", "o"] as const)
             .filter((k) => ribbon.some((col) => col.segs.some((seg) => seg.k === k)))
             .map((k) => (
-              <span key={k} className="inline-flex items-center gap-1.5 mono text-[10px] tracking-[0.1em] text-ink-3">
+              <span key={k} className="inline-flex items-center gap-1.5 mono text-[12px] tracking-[0.06em] text-ink-3">
                 <span className="fig-key" style={{ color: RIBBON_COLORS[k] }} aria-hidden />
                 {RIBBON_LABELS[k]}
               </span>

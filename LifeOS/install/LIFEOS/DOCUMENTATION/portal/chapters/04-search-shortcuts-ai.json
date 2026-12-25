@@ -1,0 +1,93 @@
+{
+  "id": "04-search-shortcuts-ai",
+  "number": "04",
+  "partId": "arbeidsflater-ai",
+  "title": "Søk, snarveier og Spør-panel med Billing Guard",
+  "summary": "Hvordan kommandopaletten, sentral tastaturnavigasjon og det globale Spør-panelet kombinerer deterministiske svar uten AI med strømmende AI, kildebevis og tallkontroll.",
+  "sources": [
+    "LifeOS/install/LIFEOS/PULSE/modules/search.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/ai-runtime.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/ai-conversations.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/number-check.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/lifeos-context.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/ask.ts"
+  ],
+  "pages": [
+    "/shortcuts",
+    "/algorithm",
+    "/harness",
+    "/voice"
+  ],
+  "sections": [
+    {
+      "id": "search-and-shortcuts",
+      "heading": "POST-søk og forutsigbare hurtigtaster",
+      "body": "Kommandopaletten (`Cmd+K` eller `Ctrl+K`) bruker `POST /api/search` slik at søkeord aldri havner i URL-er eller webserverlogger. Søket bevarer norske bokstaver (`æ`, `ø`, `å`), respekterer aktive moduler og et tidsbudsjett på `350ms`. Tastaturmotoren samler snarveier (`g`-akkorder, `j`/`k`, `1` til `9`, `/` og lagdelt `Esc`) på ett sted og dokumenterer dem på `/shortcuts`."
+    },
+    {
+      "id": "rule-first-ask",
+      "heading": "Regel-først Spør-panel og Billing Guard",
+      "body": "Spør-panelet (`Cmd+J` eller `Ctrl+J`) svarer først lokalt uten AI via `POST /api/ask/rules`. Når brukeren velger å eskalere til strømmende AI via `POST /api/ask/stream`, sørger Billing Guard i `ai-runtime.ts` for at `ANTHROPIC_API_KEY` og `ANTHROPIC_AUTH_TOKEN` fjernes fra underprosessens miljø, slik at kjøringen alltid går på abonnement."
+    },
+    {
+      "id": "evidence-and-numbers",
+      "heading": "Samtalehistorikk, kildebevis og tallkontroll",
+      "body": "Samtaler, grener, prompt-maler og kildereferanser lagres lokalt i `ai-studio.sqlite` via `ai-conversations.ts`. Kildegrunnlaget per kjøring kan inspiseres på `/api/ai/runs/:runId/refs/:n`, og `number-check.ts` verifiserer deterministisk at tall og referanser i svaret stemmer med kildene."
+    }
+  ],
+  "rules": [
+    {
+      "id": "ai-billing-guard",
+      "title": "Billing Guard på alle AI-prosesser",
+      "detail": "Hver lokal AI-underprosess skal slette `ANTHROPIC_API_KEY` og `ANTHROPIC_AUTH_TOKEN` før oppstart og støtte mockbar `AskProvider` i tester."
+    },
+    {
+      "id": "ai-post-search-privacy",
+      "title": "Ingen søke- eller spørretekst i URL",
+      "detail": "Søk og AI-spørringer sendes kun i `POST`-kropp med `Cache-Control: private, no-store` for å unngå lekkasje til historikk og logger."
+    },
+    {
+      "id": "ai-untrusted-isolation",
+      "title": "Sitering av ubetrodd kontekst",
+      "detail": "Kontekst fra filer, rader og brukertekst merkes og pakkes inn eksplisitt slik at data aldri tolkes som systeminstrukser."
+    }
+  ],
+  "code": [
+    {
+      "label": "Strømmende AI-kjøretid",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/ai-runtime.ts",
+      "note": "Mockbar `AskProvider`, Billing Guard, single-flight kjørelås og SSE-hendelser."
+    },
+    {
+      "label": "Samtale- og prompt-lagring",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/ai-conversations.ts",
+      "note": "SQLite-lagring av samtaler, grener, kildereferanser, prompt-maler og 90-dagers opprydding."
+    },
+    {
+      "label": "Deterministisk tallkontroll",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/number-check.ts",
+      "note": "Kontrollerer numeriske påstander og nøkkelreferanser mot faktiske kildedata."
+    },
+    {
+      "label": "Spør-API",
+      "path": "LifeOS/install/LIFEOS/PULSE/modules/ask.ts",
+      "note": "Endepunkter for regel-først svar, SSE-strømming, stopp, bekreftelse og kildebevis."
+    }
+  ],
+  "docs": [
+    "Algorithm__AlgorithmSystem",
+    "Harness__AutonomousHarness",
+    "Setup__Dictation"
+  ],
+  "terms": [
+    "billing-guard",
+    "command-palette",
+    "ask-panel",
+    "number-check"
+  ],
+  "figure": {
+    "kind": "levels",
+    "id": "search-coverage-levels",
+    "caption": "Ferskhet og dekningsgrad på tvers av kapitler og kunnskapskilder i dokumentasjonsportalen."
+  }
+}

@@ -1,38 +1,24 @@
 "use client";
 
-import { Suspense } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Suspense, useCallback, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft } from "lucide-react";
+import { ReportIssueLink } from "@/components/controls";
+import type {
+  DocsPortalPayload,
+  RequestUpdateApiResponse,
+} from "@/components/docs/DocsFigures";
+import {
+  DocsPortalView,
+  type PortalTabId,
+  type WikiIndexPayload,
+} from "@/components/docs/DocsPortalView";
+import { Breadcrumbs, EmptyState, Panel } from "@/components/ui/chrome";
 import MarkdownRenderer from "@/components/wiki/MarkdownRenderer";
 import WikiMeta from "@/components/wiki/WikiMeta";
-import Link from "next/link";
-import { wikiPageUrl } from "@/lib/wiki-links";
-import { PageShell, PageHeader, Panel, StatTile, Pill } from "@/components/ui/chrome";
-
-interface TreeNode {
-  label: string;
-  slug?: string;
-  category?: string;
-  children?: TreeNode[];
-  count?: number;
-}
-
-interface WikiPage {
-  slug: string;
-  title: string;
-  category: string;
-  tags?: string[];
-  quality?: number;
-  lastModified: string;
-  wordCount: number;
-  group?: string;
-}
-
-interface WikiIndex {
-  tree: TreeNode[];
-  recentChanges: WikiPage[];
-  stats: { totalSystem: number };
-}
+import { useObserverMode } from "@/contexts/ObserverModeContext";
 
 interface PageDetail {
   slug: string;
@@ -49,240 +35,286 @@ interface PageDetail {
   group?: string;
 }
 
-// The card look, matching chrome Panel + hover, applied to Link elements.
-const CARD_CLASS =
-  "flex flex-col gap-2 bg-transparent border border-line-3 rounded-[10px] p-5 transition-colors duration-200 hover:border-[color:var(--accent-blue)] hover:bg-[color:var(--primary-soft)]";
+const VALID_TABS = new Set<PortalTabId>(["portal", "appendices", "glossary", "wiki"]);
 
-const START_HERE_SLUGS = [
-  {
-    slug: "PAISystemArchitecture",
-    tagline: "The master architecture document — every subsystem in context",
-  },
-  {
-    slug: "LifeOs__LifeOsThesis",
-    tagline: "Why LifeOS exists — the Life Operating System thesis",
-  },
-  {
-    slug: "ARCHITECTURE_SUMMARY",
-    tagline: "One-page architecture summary — auto-generated, always current",
-  },
-];
-
-function qualityLabel(quality: number | undefined): string {
-  if (quality === undefined) return "quality n/a";
-  return `${Math.round(quality * 100)}% quality`;
-}
-
-function flattenTree(nodes: TreeNode[] | undefined): TreeNode[] {
-  if (!nodes) return [];
-  const out: TreeNode[] = [];
-  for (const n of nodes) {
-    out.push(n);
-    if (n.children) out.push(...flattenTree(n.children));
+function parseInitialTab(raw: string | null): PortalTabId {
+  if (raw && VALID_TABS.has(raw as PortalTabId)) {
+    return raw as PortalTabId;
   }
-  return out;
-}
-
-function SectionHeading({ children }: { children: React.ReactNode }) {
-  return <h2 className="label-caps mb-4">{children}</h2>;
-}
-
-function DocsLanding({ data }: { data: WikiIndex }) {
-  const documentationNode =
-    data.tree.find((n) => n.label.toLowerCase() === "documentation") ?? null;
-
-  const groups: TreeNode[] = documentationNode?.children ?? [];
-
-  const allLeaves = flattenTree(groups).filter((n) => n.slug);
-
-  const slugToNode = new Map<string, TreeNode>();
-  for (const leaf of allLeaves) {
-    if (leaf.slug) slugToNode.set(leaf.slug, leaf);
-  }
-
-  type StartHereEntry = {
-    slug: string;
-    tagline: string;
-    title: string;
-    category: string | undefined;
-  };
-
-  const startHere: StartHereEntry[] = START_HERE_SLUGS.flatMap((entry) => {
-    const node = slugToNode.get(entry.slug);
-    if (!node) return [];
-    return [{ slug: entry.slug, tagline: entry.tagline, title: node.label, category: node.category }];
-  });
-
-  return (
-    <div className="h-full overflow-y-auto">
-      <PageShell>
-        <PageHeader
-          title="Docs"
-          subtitle="LifeOS subsystem architecture, algorithm, and reference"
-        />
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <StatTile label="Documents" value={data.stats.totalSystem} />
-          <StatTile label="Sections" value={groups.length} />
-        </div>
-
-        {startHere.length > 0 && (
-          <div>
-            <SectionHeading>Start Here</SectionHeading>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {startHere.map((entry) => (
-                <Link
-                  key={entry.slug}
-                  href={wikiPageUrl(entry.category ?? "system-doc", entry.slug)}
-                  className={`${CARD_CLASS} group`}
-                >
-                  <div className="text-base font-medium text-ink-1">{entry.title}</div>
-                  <div className="text-[13px] leading-relaxed text-ink-2">{entry.tagline}</div>
-                  <div className="mt-auto flex items-center gap-3 pt-2">
-                    <Pill>start here</Pill>
-                    <span className="label-caps text-ink-3 group-hover:text-ink-1 transition-colors">Open</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {groups.length > 0 && (
-          <div>
-            <SectionHeading>Browse by Section</SectionHeading>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {groups.map((group) => {
-                const firstChild = group.children?.find((c) => c.slug);
-                const href =
-                  firstChild && firstChild.slug
-                    ? wikiPageUrl(firstChild.category ?? "system-doc", firstChild.slug)
-                    : "#";
-
-                return (
-                  <Link key={group.label} href={href} className={CARD_CLASS}>
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="label-caps text-ink-1 break-words min-w-0">{group.label}</div>
-                      {group.count !== undefined && (
-                        <span className="mono text-[11px] text-ink-3 shrink-0">{group.count}</span>
-                      )}
-                    </div>
-                    <div className="text-[13px] text-ink-2 leading-relaxed">
-                      {(group.children ?? [])
-                        .filter((c) => c.slug)
-                        .slice(0, 3)
-                        .map((c) => c.label)
-                        .join(" · ")}
-                      {(group.children?.length ?? 0) > 3 && " · …"}
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        {data.recentChanges.length > 0 && (
-          <div>
-            <SectionHeading>Recently Updated</SectionHeading>
-            <Panel className="p-0">
-              <div className="divide-y divide-line-2">
-                {data.recentChanges.slice(0, 6).map((page, index) => (
-                  <Link
-                    key={page.slug}
-                    href={wikiPageUrl(page.category, page.slug)}
-                    className="flex items-center gap-4 px-5 py-3 group"
-                  >
-                    <div className="mono text-[11px] text-ink-3 shrink-0">
-                      {index + 1}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[14px] text-ink-2 group-hover:text-ink-1 transition-colors break-words">
-                        {page.title}
-                      </div>
-                      <div className="mono text-[11px] text-ink-3">
-                        {page.category} · {page.wordCount.toLocaleString()} words
-                      </div>
-                    </div>
-                    <div className="hidden sm:flex items-center gap-3 shrink-0">
-                      <Pill>updated</Pill>
-                      <span className="mono text-[11px] text-ink-3">
-                        {new Date(page.lastModified).toLocaleDateString("en-US", {
-                          month: "short",
-                          day: "numeric",
-                        })}
-                      </span>
-                    </div>
-                    <Pill className="shrink-0">
-                      {qualityLabel(page.quality)}
-                    </Pill>
-                  </Link>
-                ))}
-              </div>
-            </Panel>
-          </div>
-        )}
-      </PageShell>
-    </div>
-  );
+  return "portal";
 }
 
 function DocsPageInner() {
   const searchParams = useSearchParams();
-  const docSlug = searchParams.get("doc");
-  const isViewing = !!docSlug;
+  const queryClient = useQueryClient();
+  const { observerMode, isLocked } = useObserverMode();
 
-  const { data: indexData } = useQuery<WikiIndex>({
-    queryKey: ["wiki-index"],
+  const docSlug = searchParams.get("doc");
+  const initialTab = parseInitialTab(searchParams.get("tab"));
+  const isViewingDoc = Boolean(docSlug);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [requestingUpdate, setRequestingUpdate] = useState(false);
+  const [updateFeedback, setUpdateFeedback] = useState<RequestUpdateApiResponse | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const observerHeaders = observerMode ? { "X-Lifeos-Observer": "1" } : undefined;
+
+  // Living Documentation Portal payload (GET /api/docs/portal)
+  const {
+    data: portalData,
+    isLoading: portalLoading,
+    error: portalError,
+    refetch: refetchPortal,
+  } = useQuery<DocsPortalPayload>({
+    queryKey: ["docs-portal", observerMode ? "observer" : "normal"],
     queryFn: async () => {
-      const res = await fetch("/api/wiki");
-      if (!res.ok) throw new Error("Failed to fetch wiki index");
+      const res = await fetch("/api/docs/portal", {
+        cache: "no-store",
+        headers: observerHeaders,
+      });
+      if (!res.ok) {
+        throw new Error(`Kunne ikke hente dokumentasjonsportalen (HTTP ${res.status}).`);
+      }
       return res.json();
     },
     staleTime: 30_000,
-    enabled: !isViewing,
+    enabled: !isViewingDoc,
   });
 
-  const { data: docDetail } = useQuery<PageDetail>({
-    queryKey: ["wiki-doc", docSlug],
+  // Coexisting Wiki index (non-blocking for portal view)
+  const { data: wikiIndex } = useQuery<WikiIndexPayload>({
+    queryKey: ["wiki-index"],
     queryFn: async () => {
-      const res = await fetch(`/api/wiki/doc/${docSlug}`);
-      if (!res.ok) throw new Error("Failed to fetch doc");
+      const res = await fetch("/api/wiki", { cache: "no-store" });
+      if (!res.ok) throw new Error("Kunne ikke hente wiki-indeks.");
       return res.json();
     },
-    enabled: isViewing,
+    staleTime: 30_000,
+    enabled: !isViewingDoc,
   });
 
-  if (isViewing && docDetail) {
+  // Raw Markdown document viewer when ?doc=<slug> is present
+  const {
+    data: docDetail,
+    isLoading: docLoading,
+    error: docError,
+  } = useQuery<PageDetail>({
+    queryKey: ["wiki-doc", docSlug],
+    queryFn: async () => {
+      const res = await fetch(`/api/wiki/doc/${encodeURIComponent(docSlug!)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        throw new Error(`Dokumentet "${docSlug}" ble ikke funnet (HTTP ${res.status}).`);
+      }
+      return res.json();
+    },
+    enabled: isViewingDoc,
+  });
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/docs/refresh", {
+        method: "POST",
+        headers: observerHeaders,
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          typeof json?.message === "string"
+            ? json.message
+            : `Kunne ikke oppfriske ferskhet (HTTP ${res.status}).`,
+        );
+      }
+
+      // Merge fresh drift, appendices, liveCounts, updateStatus, and pdfAvailable into query cache
+      const key = ["docs-portal", observerMode ? "observer" : "normal"];
+      queryClient.setQueryData<DocsPortalPayload>(key, (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          generatedAt: typeof json?.refreshedAt === "string" ? json.refreshedAt : prev.generatedAt,
+          drift: json?.drift ?? prev.drift,
+          appendices: json?.appendices ?? prev.appendices,
+          liveCounts: json?.liveCounts ?? prev.liveCounts,
+          updateStatus: json?.updateStatus ?? prev.updateStatus,
+          pdfAvailable:
+            typeof json?.pdfAvailable === "boolean" ? json.pdfAvailable : prev.pdfAvailable,
+        };
+      });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Klarte ikke å sjekke ferskhet.");
+    } finally {
+      setRefreshing(false);
+    }
+  }, [observerHeaders, observerMode, queryClient]);
+
+  const handleRequestUpdate = useCallback(async () => {
+    if (isLocked) return;
+    setRequestingUpdate(true);
+    setActionError(null);
+    try {
+      const res = await fetch("/api/docs/request-update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(
+          typeof json?.message === "string"
+            ? json.message
+            : `Kunne ikke bestille oppdatering (HTTP ${res.status}).`,
+        );
+      }
+      setUpdateFeedback(json as RequestUpdateApiResponse);
+      await refetchPortal();
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Klarte ikke å bestille dokumentasjonsoppdatering.",
+      );
+    } finally {
+      setRequestingUpdate(false);
+    }
+  }, [isLocked, refetchPortal]);
+
+  // ── Raw Markdown Wiki view (?doc=<slug>) ──
+  if (isViewingDoc) {
+    if (docLoading) {
+      return (
+        <Panel className="py-12 text-center">
+          <div className="mono text-[13px] text-ink-3">Laster dokument…</div>
+        </Panel>
+      );
+    }
+
+    if (docError || !docDetail) {
+      return (
+        <Panel className="space-y-4">
+          <Breadcrumbs
+            items={[
+              { label: "Docs", href: "/docs" },
+              { label: docSlug ?? "Dokument" },
+            ]}
+          />
+          <EmptyState
+            title="Dokumentet ble ikke funnet"
+            hint={
+              docError instanceof Error
+                ? docError.message
+                : "Kontroller lenken eller velg et dokument fra sidetreet."
+            }
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Link
+                  href="/docs"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] mono text-[12px] text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] no-underline"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Tilbake til Dokumentasjonsportalen</span>
+                </Link>
+                <ReportIssueLink
+                  fromPath="/docs"
+                  errorTitle={`Manglende dokument: ${docSlug ?? ""}`}
+                />
+              </div>
+            }
+          />
+        </Panel>
+      );
+    }
+
     return (
-      <div className="flex h-full max-md:flex-col max-md:h-auto">
-        {/* inline flex: `flex-1` here loses its grow to an unlayered CSS rule and collapses the body to width 0 — inline restores it */}
-        <div className="flex-1 overflow-y-auto p-6 max-sm:p-4 max-w-4xl" style={{ flex: "1 1 auto", minWidth: 0 }}>
-          <MarkdownRenderer content={docDetail.content} />
+      <div className="space-y-4 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-1">
+          <Breadcrumbs
+            items={[
+              { label: "Docs", href: "/docs" },
+              { label: docDetail.title },
+            ]}
+          />
+          <Link
+            href="/docs"
+            className="inline-flex items-center gap-1.5 mono text-[12px] text-ink-2 hover:text-ink-1 no-underline print-hidden"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Til portalen</span>
+          </Link>
         </div>
-        <WikiMeta
-          title={docDetail.title}
-          category={docDetail.category}
-          tags={docDetail.tags}
-          quality={docDetail.quality}
-          lastModified={docDetail.lastModified}
-          wordCount={docDetail.wordCount}
-          backlinks={docDetail.backlinks}
-          filePath={docDetail.filePath}
-          className="max-md:w-full max-md:h-auto max-md:border-l-0 max-md:border-t"
-        />
+
+        <div className="flex items-start rounded-[10px] border border-[color:var(--border)] bg-[color:var(--surface)] overflow-hidden max-md:flex-col">
+          <div className="flex-1 min-w-0 p-6 max-sm:p-4 max-w-4xl">
+            <MarkdownRenderer content={docDetail.content} />
+          </div>
+          <WikiMeta
+            title={docDetail.title}
+            category={docDetail.category}
+            tags={docDetail.tags}
+            quality={docDetail.quality}
+            lastModified={docDetail.lastModified}
+            wordCount={docDetail.wordCount}
+            backlinks={docDetail.backlinks}
+            filePath={docDetail.filePath}
+            className="h-auto max-md:w-full max-md:border-l-0 max-md:border-t"
+          />
+        </div>
       </div>
     );
   }
 
-  if (!isViewing && indexData) {
-    return <DocsLanding data={indexData} />;
+  // ── Living Documentation Portal view (/docs) ──
+  if (portalLoading) {
+    return (
+      <Panel className="py-12 text-center">
+        <div className="mono text-[13px] text-ink-3">Laster dokumentasjonsportal…</div>
+      </Panel>
+    );
+  }
+
+  if (portalError || !portalData) {
+    return (
+      <Panel>
+        <EmptyState
+          title="Kunne ikke laste dokumentasjonsportalen"
+          hint={
+            portalError instanceof Error
+              ? portalError.message
+              : "Sjekk at Pulse kjører og at docs-modulen er aktivert."
+          }
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => void refetchPortal()}
+                className="px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] mono text-[12px] text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] cursor-pointer"
+              >
+                Prøv igjen
+              </button>
+              <ReportIssueLink
+                fromPath="/docs"
+                errorTitle="Dokumentasjonsportalen feilet ved lasting"
+              />
+            </div>
+          }
+        />
+      </Panel>
+    );
   }
 
   return (
-    <div className="flex items-center justify-center h-full">
-      <div className="text-[13px] text-ink-3">Loading...</div>
-    </div>
+    <DocsPortalView
+      portal={portalData}
+      wikiIndex={wikiIndex ?? null}
+      initialTab={initialTab}
+      refreshing={refreshing}
+      requestingUpdate={requestingUpdate}
+      updateFeedback={updateFeedback}
+      actionError={actionError}
+      onRefresh={() => void handleRefresh()}
+      onRequestUpdate={() => void handleRequestUpdate()}
+    />
   );
 }
 
@@ -290,9 +322,9 @@ export default function DocsPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex items-center justify-center h-full">
-          <div className="text-[13px] text-ink-3">Loading...</div>
-        </div>
+        <Panel className="py-12 text-center">
+          <div className="mono text-[13px] text-ink-3">Laster dokumentasjonsportal…</div>
+        </Panel>
       }
     >
       <DocsPageInner />

@@ -22,10 +22,10 @@ export default function ObserverScope() {
   if (!observerMode || scope !== "full") return null;
 
   return (
-    <div className="fixed inset-x-0 top-24 z-50 flex justify-center pointer-events-none px-4">
-      <div className="label-caps text-ink-1 flex items-center gap-2 px-4 py-2 rounded-[10px] bg-surface-1 border border-line-3">
-        <span aria-hidden className="fig-key" style={{ color: "var(--ink-3)" }} />
-        OBSERVER MODE — personal page hidden
+    <div className="fixed inset-x-0 top-6 z-50 flex justify-center pointer-events-none px-4">
+      <div className="shell-popover label-caps text-ink-1 flex items-center gap-2 px-4 py-2">
+        <span aria-hidden className="fig-key" style={{ color: "var(--primary)" }} />
+        Observer mode · personal page hidden
       </div>
     </div>
   );

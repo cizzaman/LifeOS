@@ -118,7 +118,7 @@ function TreeItem({ node, depth = 0 }: { node: TreeNode; depth?: number }) {
           <Icon className="w-3.5 h-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
           <span className="min-w-0 break-words">{node.label}</span>
           {node.count !== undefined && (
-            <span className="ml-auto mono text-[11px] text-ink-3">{node.count}</span>
+            <span className="ml-auto mono text-[12px] text-ink-3">{node.count}</span>
           )}
         </button>
         {expanded && (
@@ -152,7 +152,7 @@ function TreeItem({ node, depth = 0 }: { node: TreeNode; depth?: number }) {
 
 export default function WikiSidebar({ tree, onSearchClick, className }: WikiSidebarProps) {
   return (
-    <aside className={cn("w-64 shrink-0 border-r border-line-2 bg-[color:var(--panel)] overflow-y-auto h-[calc(100vh-3.5rem)]", className)}>
+    <aside className={cn("w-64 shrink-0 border-r border-line-2 bg-[color:var(--panel)] overflow-y-auto h-full", className)}>
       {/* Search trigger */}
       <div className="p-3 border-b border-line-2">
         <button
@@ -161,7 +161,7 @@ export default function WikiSidebar({ tree, onSearchClick, className }: WikiSide
         >
           <Search className="w-3.5 h-3.5" strokeWidth={1.5} />
           <span>Search...</span>
-          <kbd className="ml-auto mono text-[10px] text-ink-3">⌘K</kbd>
+          <kbd className="ml-auto mono text-[12px] text-ink-3">⌘K</kbd>
         </button>
       </div>
 

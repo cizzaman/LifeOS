@@ -2,7 +2,17 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { RefreshCw, AlertCircle } from "lucide-react";
-import { PageShell, PageHeader, Panel, TabBar, EmptyState, type TabSpec } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  TabBar,
+  EmptyState,
+  InfoTip,
+  Marker,
+  type TabSpec,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
 
 type SourceStatus = "ok" | "unavailable" | "empty";
 type Item = { title: string; source: string; url: string; date: string; summary?: string };
@@ -65,18 +75,75 @@ const RANGES: { id: Range; label: string }[] = [
 interface SectionDef {
   key: SectionKey;
   label: string;
+  description: string;
   emptyHint: string;
 }
 
 const SECTIONS: SectionDef[] = [
-  { key: "construction", label: "Construction", emptyHint: "No new construction permits in this window." },
-  { key: "crime", label: "Crime", emptyHint: "No new crime stats in this window." },
-  { key: "business", label: "New Business", emptyHint: "No new business openings in this window." },
-  { key: "officials", label: "Officials", emptyHint: "No officials news in this window." },
-  { key: "legislation", label: "Legislation", emptyHint: "No pending or enacted laws in this window." },
-  { key: "elections", label: "Elections", emptyHint: "No upcoming elections." },
-  { key: "arrests", label: "Arrests", emptyHint: "No new arrests reported in this window." },
-  { key: "news", label: "Local News", emptyHint: "No local news in this window." },
+  {
+    key: "construction",
+    label: "Construction",
+    description: "Building permits, zoning filings, and major municipal construction activity.",
+    emptyHint: "No new construction permits in this window.",
+  },
+  {
+    key: "crime",
+    label: "Crime",
+    description: "Reported local incidents, police blotters, and neighborhood safety trends.",
+    emptyHint: "No new crime stats in this window.",
+  },
+  {
+    key: "business",
+    label: "New Business",
+    description: "New business licenses, commercial openings, and local economic filings.",
+    emptyHint: "No new business openings in this window.",
+  },
+  {
+    key: "officials",
+    label: "Officials",
+    description: "City council, mayor, school board, and public official announcements.",
+    emptyHint: "No officials news in this window.",
+  },
+  {
+    key: "legislation",
+    label: "Legislation",
+    description: "Pending ordinances, municipal code updates, and recently enacted local laws.",
+    emptyHint: "No pending or enacted laws in this window.",
+  },
+  {
+    key: "elections",
+    label: "Elections",
+    description: "Upcoming local ballot measures, filing deadlines, and election schedules.",
+    emptyHint: "No upcoming elections.",
+  },
+  {
+    key: "arrests",
+    label: "Arrests",
+    description: "Recent public arrest logs reported by local law enforcement.",
+    emptyHint: "No new arrests reported in this window.",
+  },
+  {
+    key: "news",
+    label: "Local News",
+    description: "Curated hometown reporting from local newspapers and civic outlets.",
+    emptyHint: "No local news in this window.",
+  },
+];
+
+const LOCAL_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Civic Categories",
+    body: "Aggregates eight local domains keyed to your configured hometown: Construction, Crime, New Business, Officials, Legislation, Elections, Arrests, and Local News.",
+  },
+  {
+    heading: "Schedule & History Windows",
+    body: "Runs automatically at 6:00 a.m. daily or on demand via Refresh now. Day shows the latest snapshot; Week, Month, and Year aggregate archived daily digests.",
+    mono: "GET /api/local-intelligence\nGET /api/local-intelligence/history?range=week|month|year\nPOST /api/local-intelligence/refresh",
+  },
+  {
+    heading: "Source Health & Staleness",
+    body: "Each category displays ok, empty, or unavailable based on municipal feed availability. Digests older than 36 hours surface a staleness notice.",
+  },
 ];
 
 const SECTION_BY_KEY = Object.fromEntries(SECTIONS.map((s) => [s.key, s])) as Record<SectionKey, SectionDef>;
@@ -141,7 +208,7 @@ function TimePicker({ value, onChange }: { value: Range; onChange: (r: Range) =>
                 ? {
                     color: "var(--ink-1)",
                     background: "var(--primary-soft)",
-                    outline: "1px solid var(--accent-blue)",
+                    outline: "1px solid var(--primary)",
                     outlineOffset: -1,
                   }
                 : undefined
@@ -160,7 +227,7 @@ function RefreshButton({ refreshing, onClick }: { refreshing: boolean; onClick: 
     <button
       onClick={onClick}
       disabled={refreshing}
-      className="inline-flex items-center gap-2 rounded-[10px] border border-line-2 hover:border-[color:var(--accent-blue)] hover:text-ink-1 disabled:opacity-50 px-3 py-1.5 text-sm text-ink-2 transition-colors"
+      className="inline-flex items-center gap-2 rounded-[10px] border border-line-2 hover:border-[color:var(--primary)] hover:text-ink-1 disabled:opacity-50 px-3 py-1.5 text-sm text-ink-2 transition-colors"
     >
       <RefreshCw className={refreshing ? "w-4 h-4 animate-spin" : "w-4 h-4"} strokeWidth={1.5} />
       {refreshing ? "Researching…" : "Refresh now"}
@@ -190,7 +257,7 @@ function ItemRow({
         {item.summary ? (
           <p className="mt-1 text-[13px] text-ink-2 leading-relaxed">{item.summary}</p>
         ) : null}
-        <div className="mt-1.5 mono text-[10px] uppercase tracking-[0.1em] text-ink-3 flex flex-wrap items-center gap-2">
+        <div className="mt-1.5 mono text-[12px] uppercase tracking-[0.08em] text-ink-3 flex flex-wrap items-center gap-2">
           <span className="min-w-0 break-words">{item.source}</span>
           {when ? (
             <>
@@ -227,10 +294,13 @@ function SectionCard({
   return (
     <Panel as="section" hover className="flex flex-col">
       <header className="flex flex-wrap items-center justify-between gap-2 mb-4">
-        <button type="button" onClick={onOpen} className="label-caps cursor-pointer hover:text-ink-1 transition-colors" title={`Open ${section.label}`}>
-          {section.label}
-        </button>
-        <div className="flex items-center gap-2 mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+        <div className="inline-flex items-center gap-1.5">
+          <button type="button" onClick={onOpen} className="label-caps cursor-pointer hover:text-ink-1 transition-colors" title={`Open ${section.label}`}>
+            {section.label}
+          </button>
+          <InfoTip size="sm" title={section.label} text={section.description} />
+        </div>
+        <div className="flex items-center gap-2 mono text-[12px] uppercase tracking-[0.08em] text-ink-3">
           {items.length > 0 ? <span>{items.length}</span> : null}
           {daysWithData != null && daysWithData > 0 ? <span>· {daysWithData}d</span> : null}
           {status ? (
@@ -257,7 +327,7 @@ function SectionCard({
                 {item.summary && item.summary.toLowerCase() !== item.title.toLowerCase() ? (
                   <p className="mt-1 text-[13px] text-ink-2 leading-relaxed">{item.summary}</p>
                 ) : null}
-                <div className="mt-1 mono text-[10px] uppercase tracking-[0.1em] text-ink-3 flex flex-wrap items-center gap-2">
+                <div className="mt-1 mono text-[12px] uppercase tracking-[0.08em] text-ink-3 flex flex-wrap items-center gap-2">
                   <span className="min-w-0 break-words">{item.source}</span>
                   {(item.date || (item as HistoryItem).digest_date) ? (
                     <>
@@ -278,7 +348,7 @@ function SectionCard({
               <button
                 type="button"
                 onClick={onOpen}
-                className="mono text-[10px] uppercase tracking-[0.1em] text-ink-3 hover:text-ink-1 transition-colors"
+                className="mono text-[12px] uppercase tracking-[0.08em] text-ink-3 hover:text-ink-1 transition-colors"
               >
                 +{items.length - 5} more →
               </button>
@@ -341,7 +411,7 @@ function SectionDetail({
     <Panel as="section">
       <div className="space-y-7">
         {overflow > 0 ? (
-          <p className="mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+          <p className="mono text-[12px] uppercase tracking-[0.08em] text-ink-3">
             showing newest {capped.length} of {items.length} items
           </p>
         ) : null}
@@ -378,7 +448,12 @@ export default function LocalPage() {
         setDigest(null);
         return;
       }
-      const j = (await res.json()) as Digest;
+      const j = (await res.json()) as Digest & { generated?: boolean; error?: string };
+      if (j.generated === false || j.error === "not_yet_generated" || !j.meta) {
+        setError("not-yet-generated");
+        setDigest(null);
+        return;
+      }
       setDigest(j);
       setError(null);
     } catch (err) {
@@ -407,8 +482,8 @@ export default function LocalPage() {
         await new Promise((r) => setTimeout(r, 5000));
         const res = await fetch("/api/local-intelligence", { cache: "no-store" });
         if (res.ok) {
-          const j = (await res.json()) as Digest;
-          if (!digest || j.meta.generated_at !== digest.meta.generated_at) {
+          const j = (await res.json()) as Digest & { generated?: boolean; error?: string };
+          if (j.generated !== false && j.meta && (!digest || j.meta.generated_at !== digest.meta.generated_at)) {
             setDigest(j);
             setError(null);
             setHistory({}); // invalidate range caches — today's digest changed
@@ -432,7 +507,14 @@ export default function LocalPage() {
   if (error === "not-yet-generated") {
     return (
       <PageShell>
-        <PageHeader title="Local" subtitle="Civic intelligence digest for your hometown." />
+        <PageHeader
+          title="Local"
+          art="local"
+          subtitle="Daily civic pulse across permits, local business, policy, and news."
+          help="Local civic digest for your hometown covering permits, crime, new businesses, officials, legislation, elections, arrests, and news."
+          techEyebrow="Local Intelligence"
+          techSections={LOCAL_TECH_SECTIONS}
+        />
         <Panel className="flex items-start gap-3">
           <AlertCircle className="w-5 h-5 text-ink-3 mt-0.5 shrink-0" strokeWidth={1.5} />
           <div>
@@ -452,9 +534,16 @@ export default function LocalPage() {
   if (error) {
     return (
       <PageShell>
-        <PageHeader title="Local" subtitle="Civic intelligence digest for your hometown." />
+        <PageHeader
+          title="Local"
+          art="local"
+          subtitle="Daily civic pulse across permits, local business, policy, and news."
+          help="Local civic digest for your hometown covering permits, crime, new businesses, officials, legislation, elections, arrests, and news."
+          techEyebrow="Local Intelligence"
+          techSections={LOCAL_TECH_SECTIONS}
+        />
         <Panel className="flex items-start gap-2 text-sm text-ink-1">
-          <span className="fig-key mt-[7px]" style={{ color: "var(--err)" }} aria-hidden />
+          <Marker dim="err" />
           <span>Error loading digest: {error}</span>
         </Panel>
       </PageShell>
@@ -464,7 +553,14 @@ export default function LocalPage() {
   if (!digest) {
     return (
       <PageShell>
-        <PageHeader title="Local" subtitle="Civic intelligence digest for your hometown." />
+        <PageHeader
+          title="Local"
+          art="local"
+          subtitle="Daily civic pulse across permits, local business, policy, and news."
+          help="Local civic digest for your hometown covering permits, crime, new businesses, officials, legislation, elections, arrests, and news."
+          techEyebrow="Local Intelligence"
+          techSections={LOCAL_TECH_SECTIONS}
+        />
         <EmptyState title="Loading…" />
       </PageShell>
     );
@@ -503,10 +599,14 @@ export default function LocalPage() {
     <PageShell>
       <PageHeader
         title="Local"
-        subtitle={`${meta.city}, ${meta.state} — civic intelligence digest.`}
+        art="local"
+        subtitle={`${meta.city}, ${meta.state} — daily civic pulse across permits, business, policy, and news.`}
+        help="Local civic digest for your hometown covering construction permits, crime reports, new businesses, public officials, legislation, elections, arrests, and local news."
+        techEyebrow="Local Intelligence"
+        techSections={LOCAL_TECH_SECTIONS}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2 max-w-[calc(100vw-2rem)]">
-            <div className="flex flex-wrap items-center gap-2 mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+            <div className="flex flex-wrap items-center gap-2 mono text-[12px] uppercase tracking-[0.08em] text-ink-3">
               {meta.zip ? <span>{meta.zip}</span> : null}
               {meta.county ? (
                 <>
@@ -528,7 +628,7 @@ export default function LocalPage() {
 
       {isStale ? (
         <Panel className="flex items-center gap-3 py-3">
-          <span className="fig-key" style={{ color: "var(--warn)" }} aria-hidden />
+          <Marker dim="warn" />
           <p className="text-sm text-ink-2">
             This digest is <span className="text-ink-1 font-medium">{relativeTime(meta.generated_at)}</span> old —
             the daily 6 a.m. job may not be landing. Check the Assistant tab&apos;s cron panel or refresh now.
@@ -539,7 +639,7 @@ export default function LocalPage() {
       {/* WHEN — segmented control, visually distinct from the section pills */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <TimePicker value={range} onChange={setRange} />
-        <span className="mono text-[10px] uppercase tracking-[0.1em] text-ink-3">{coverage}</span>
+        <span className="mono text-[12px] uppercase tracking-[0.08em] text-ink-3">{coverage}</span>
       </div>
 
       {/* WHAT — section pill tabs */}
@@ -572,7 +672,7 @@ export default function LocalPage() {
       {/* Errors (day view only — history views aggregate many runs) */}
       {range === "day" && section === "all" && meta.errors.length > 0 ? (
         <details className="text-xs text-ink-3 mono">
-          <summary className="cursor-pointer hover:text-ink-1 uppercase tracking-[0.16em] text-[10px]">
+          <summary className="cursor-pointer hover:text-ink-1 uppercase tracking-[0.08em] text-[12px]">
             {meta.errors.length} source error{meta.errors.length === 1 ? "" : "s"}
           </summary>
           <ul className="mt-3 space-y-1 pl-4">

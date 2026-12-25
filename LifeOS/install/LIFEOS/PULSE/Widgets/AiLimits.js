@@ -2,7 +2,7 @@
 // Leser Pulse /api/usage/limits over Tailscale: Claude 5t/7d og Codex-vinduer.
 // Oppsett: se README.md i denne mappen.
 
-const PULSE = args.widgetParameter || "https://agent03.tail5af7c2.ts.net:31337";
+const PULSE = args.widgetParameter || "https://your-tailnet-host.ts.net:31337";
 
 const BG = new Color("#111111");
 const FG = new Color("#e8e8e8");
@@ -13,6 +13,11 @@ function fill(pct) {
   if (pct >= 90) return new Color("#d0675b");
   if (pct >= 75) return new Color("#c9a24a");
   return new Color("#5fa89a");
+}
+
+// Ukjent (vindu forbi reset uten nye tall) vises som «–», aldri som 0 %.
+function pctText(pct) {
+  return typeof pct === "number" && Number.isFinite(pct) ? `${Math.round(pct)}%` : "–";
 }
 
 function resetIn(iso) {
@@ -30,8 +35,10 @@ function bar(pct, width) {
   ctx.respectScreenScale = true;
   ctx.setFillColor(TRACK);
   ctx.fillRect(new Rect(0, 0, width, 4));
-  ctx.setFillColor(fill(pct));
-  ctx.fillRect(new Rect(0, 0, Math.round(width * Math.min(pct, 100) / 100), 4));
+  if (typeof pct === "number" && Number.isFinite(pct)) {
+    ctx.setFillColor(fill(pct));
+    ctx.fillRect(new Rect(0, 0, Math.round(width * Math.max(0, Math.min(pct, 100)) / 100), 4));
+  }
   return ctx.getImage();
 }
 
@@ -44,7 +51,7 @@ async function load() {
 function accessory(w, providers) {
   // Låseskjerm (rektangulær): én linje per leverandør.
   for (const p of providers) {
-    const t = w.addText(`${p.name} ${p.windows.map((x) => `${x.label} ${Math.round(x.pct ?? 0)}%`).join(" · ")}`);
+    const t = w.addText(`${p.name} ${p.windows.map((x) => `${x.label} ${pctText(x.pct)}`).join(" · ")}`);
     t.font = Font.mediumSystemFont(12);
     t.lineLimit = 1;
   }
@@ -58,18 +65,18 @@ function home(w, providers) {
     title.textColor = FG;
     w.addSpacer(3);
     for (const x of p.windows) {
-      const pct = Math.round(x.pct ?? 0);
+      const known = typeof x.pct === "number" && Number.isFinite(x.pct);
       const row = w.addStack();
       row.centerAlignContent();
-      const label = row.addText(`${x.label} ${pct}%`);
+      const label = row.addText(`${x.label} ${pctText(x.pct)}`);
       label.font = Font.regularMonospacedSystemFont(11);
-      label.textColor = FG;
+      label.textColor = known && !p.stale ? FG : DIM;
       row.addSpacer();
-      const reset = row.addText(resetIn(x.resetsAt));
+      const reset = row.addText(x.expired ? "" : resetIn(x.resetsAt));
       reset.font = Font.regularMonospacedSystemFont(10);
       reset.textColor = DIM;
       w.addSpacer(2);
-      w.addImage(bar(pct, barWidth));
+      w.addImage(bar(x.pct, barWidth));
       w.addSpacer(4);
     }
     w.addSpacer(4);

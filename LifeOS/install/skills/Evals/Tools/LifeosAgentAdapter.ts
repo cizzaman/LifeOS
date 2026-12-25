@@ -7,7 +7,11 @@
  * (scenario's UserSimulatorAgent + JudgeAgent still use ai-sdk directly).
  */
 
-import { inference, type InferenceLevel } from '../../../LIFEOS/TOOLS/Inference.ts';
+import { join } from 'node:path';
+import { homedir } from 'node:os';
+import type { InferenceLevel } from '../../../LIFEOS/TOOLS/Inference.ts';
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { inference }: typeof import('../../../LIFEOS/TOOLS/Inference.ts') = await import(join(process.env.HOME ?? homedir(), '.claude/LIFEOS/TOOLS/Inference.ts'));
 import { AgentAdapter, AgentRole, type AgentInput, type AgentReturnTypes } from '@langwatch/scenario';
 
 export interface LifeosAgentAdapterOptions {

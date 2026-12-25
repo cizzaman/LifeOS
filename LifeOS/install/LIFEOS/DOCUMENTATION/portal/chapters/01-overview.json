@@ -1,0 +1,88 @@
+{
+  "id": "01-overview",
+  "number": "01",
+  "partId": "oversikt",
+  "title": "Systemoversikt og designkontrakt",
+  "summary": "Hvordan LifeOS skiller offentlig plattformkode fra privat brukerlag, styrer alle flater fra ett felles manifest og holder et rolig designsystem på tvers av åtte utseender og seks eldre temaer.",
+  "sources": [
+    "LifeOS/install/LIFEOS/PULSE/lib/nav-manifest.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/modules.ts",
+    "LifeOS/install/LIFEOS/DOCUMENTATION/ARCHITECTURE_SUMMARY.md"
+  ],
+  "pages": [
+    "/",
+    "/life",
+    "/telos",
+    "/docs",
+    "/docs/print"
+  ],
+  "sections": [
+    {
+      "id": "system-vs-user",
+      "heading": "Offentlig kjerne og privat brukerlag",
+      "body": "LifeOS er bygget med et hardt skille mellom offentlig systemkode i `LifeOS/install/LIFEOS/` og personlige data i det private brukerlaget (`USER/` og `MEMORY/`). Systemkoden inneholder aldri private stier, nøkler, domener eller personlige dokumenter, slik at hele plattformen kan deles, testes og oppgraderes uten risiko for lekkasje."
+    },
+    {
+      "id": "single-manifest",
+      "heading": "Én sannhetskilde for sider og snarveier",
+      "body": "Alle ruter, sidemenygrupper, `goKey`-snarveier, søkeområder og Observer-nivåer defineres én gang i `PULSE/lib/nav-manifest.ts`. Både Pulse-moduler, kommandopaletten, endringsønsker og dokumentasjonsportalen leser det samme manifestet, slik at sider og moduler aldri kommer i utakt."
+    },
+    {
+      "id": "design-contract",
+      "heading": "Seks kanoniske temaer og rolig typografi",
+      "body": "Grensesnittet bruker seks kanoniske temaer med `light-green` som standard på `:root`, én flat overflate med `1px` hårlinjer, `10px` hjørneradius og null skygger på paneler. Typografien bruker kun fontvekt `400` og `500`, minst `12px` produkttekst på skjerm og tekstbryting i stedet for avkorting."
+    }
+  ],
+  "rules": [
+    {
+      "id": "overview-public-boundary",
+      "title": "Aldri persondata i systemrepoet",
+      "detail": "Alle personlige mål, minnefiler, konfigurasjonsoverstyringer og hemmeligheter skal kun ligge i brukerlaget utenfor det offentlige repoet."
+    },
+    {
+      "id": "overview-six-themes",
+      "title": "Faste designtokens uten skygger",
+      "detail": "Farge brukes bare på statusnøkler, kategoriregler, fremdrift og grafmerker, mens tekst, overskrifter og panelkrom forblir nøytrale."
+    },
+    {
+      "id": "overview-manifest-parity",
+      "title": "Manifestparitet mellom backend og UI",
+      "detail": "Nye sider skal alltid registreres i `nav-manifest.ts` med eksplisitt `searchArea` og `observerScope` før de eksponeres."
+    }
+  ],
+  "code": [
+    {
+      "label": "Navigasjonsmanifest",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/nav-manifest.ts",
+      "note": "Kanonisk oversikt over synlige sider, skjulte undersider, `goKey`-snarveier og Observer-nivåer."
+    },
+    {
+      "label": "Modulregister",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/modules.ts",
+      "note": "Standardverdier for alle `[modules]`-flagg og trelags sammenslåing med `PULSE.toml` og `PULSE.user.toml`."
+    },
+    {
+      "label": "Globale designtokens",
+      "path": "LifeOS/install/LIFEOS/PULSE/Observability/src/app/globals.css",
+      "note": "Definerer de seks kanoniske temaene, typografiskalaen og utvidede grafvariabler."
+    }
+  ],
+  "docs": [
+    "LifeosSystemArchitecture",
+    "ARCHITECTURE_SUMMARY",
+    "CoreComponents",
+    "SystemUserBoundary"
+  ],
+  "terms": [
+    "pulse",
+    "telos",
+    "nav-manifest",
+    "module-switch",
+    "sha256-fingerprint"
+  ],
+  "figure": {
+    "kind": "flow",
+    "id": "system-architecture",
+    "caption": "Arkitekturkart over brukerflate, Pulse-daemon, lokale SQLite-databaser, sikkerhetsvakter og dokumentasjonsportal."
+  }
+}

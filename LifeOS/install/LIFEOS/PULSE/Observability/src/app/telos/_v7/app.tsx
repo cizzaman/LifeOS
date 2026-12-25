@@ -7,6 +7,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
+import { PageHeader, type TechDetailSection } from "@/components/ui/chrome";
 import { type Telos, type Goal } from "./data";
 import { Hero } from "./hero";
 import {
@@ -18,6 +19,7 @@ import {
   Budget,
   Recommendations,
   Preferences,
+  renderInlineCode,
 } from "./sections";
 import { Stranded } from "./stranded";
 import { SectionNav } from "./section-nav";
@@ -81,13 +83,14 @@ function ViewControls({ view, onView, showIds, onToggleIds }: ViewControlsProps)
   const views: ViewKind[] = ["columns", "tree", "graph"];
   return (
     <div className="telos-view-controls">
-      <div className="view-seg">
+      <div className="view-seg" role="group" aria-label="View mode">
         {views.map((v) => (
           <button
             key={v}
             className={view === v ? "on" : ""}
             onClick={() => onView(v)}
             type="button"
+            aria-pressed={view === v}
           >
             {v}
           </button>
@@ -97,6 +100,7 @@ function ViewControls({ view, onView, showIds, onToggleIds }: ViewControlsProps)
         className={"id-toggle" + (showIds ? " on" : "")}
         onClick={onToggleIds}
         title="Show TELOS IDs"
+        aria-pressed={showIds}
         type="button"
       >
         <span className="id-toggle-dot" />
@@ -105,6 +109,22 @@ function ViewControls({ view, onView, showIds, onToggleIds }: ViewControlsProps)
     </div>
   );
 }
+
+const TELOS_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "11 Primitives",
+    body: "Ideal State, Problems, Mission, Goals, Metrics, Challenges, Strategies, Projects, Work, Team, and Budget flow top-down from long-term purpose to active daily execution.",
+  },
+  {
+    heading: "Bidirectional Tracing",
+    body: "Click any card, reference chip, or graph node to inspect its full lineage — upward to the mission and goals it serves, and downward to the strategies, projects, and work executing it.",
+  },
+  {
+    heading: "Source Files",
+    body: "Every section is parsed directly from your personal markdown files. Click Life Dimensions or Preference context items to open and edit the underlying markdown directly.",
+    mono: "LIFEOS/USER/TELOS/\n├── TELOS.md\n├── IDEAL_STATE/\n├── BOOKS.md · MOVIES.md · AUTHORS.md\n└── WISDOM.md · IDEAS.md",
+  },
+];
 
 interface CommonViewProps {
   telos: Telos;
@@ -135,7 +155,7 @@ export function TreeView({ telos, onTrace, showIds }: CommonViewProps) {
             type="button"
           >
             {showIds && <span className="mono tree-id">{getId(it)}</span>}
-            <span className="tree-label">{getLabel(it)}</span>
+            <span className="tree-label">{renderInlineCode(getLabel(it))}</span>
           </button>
         ))}
       </div>
@@ -275,7 +295,7 @@ export function GraphView({ telos, onTrace }: CommonViewProps) {
                   x={p.x}
                   y={p.y + (p.layer === "mission" ? 4 : -12)}
                   fill="var(--ink-2)"
-                  fontSize={p.layer === "mission" ? 11 : 10}
+                  fontSize={12}
                   textAnchor="middle"
                   fontFamily="var(--font-mono)"
                 >
@@ -352,14 +372,33 @@ function App() {
 
   return (
     <>
-      {view === "columns" && <SectionNav />}
-      <main
+      <div
         className="frame"
         data-tone={tweaks.vals.narrativeTone}
         data-view={view}
       >
+        <PageHeader
+          title="TELOS"
+          subtitle="Your direction, life dimensions, goals, and active work."
+          art="telos"
+          help="TELOS connects your problems, missions, goals, strategies, and live work into one traceable map."
+          techTitle="How TELOS Works"
+          techEyebrow="Architecture"
+          techSections={TELOS_TECH_SECTIONS}
+          actions={
+            <ViewControls
+              view={view}
+              onView={setView}
+              showIds={showIds}
+              onToggleIds={() => setShowIds((s) => !s)}
+            />
+          }
+        />
+
+        {view === "columns" && <SectionNav />}
+
         {isFreshInstall && (
-          <div style={{ padding: "20px 24px 0" }}>
+          <div style={{ padding: "8px 0 0" }}>
             <EmptyStateGuide
               section="Telos"
               description="Your missions, goals, problems, strategies, and the narratives behind your work — loaded into every LifeOS session."
@@ -374,7 +413,7 @@ function App() {
         {view === "tree"  && <div data-sensitive><TreeView {...common} /></div>}
         {view === "graph" && <div data-sensitive><GraphView {...common} /></div>}
         {view === "columns" && (
-          <div data-sensitive style={{ display: "flex", flexDirection: "column", gap: 48 }}>
+          <div data-sensitive style={{ display: "flex", flexDirection: "column", gap: 40 }}>
             <Hero telos={telos} tone={tweaks.vals.narrativeTone} showIds={showIds} onTrace={trace} openFile={openFile} isPersonalized={isPersonalized} />
             <Problems {...common} />
             <MissionGoals
@@ -390,7 +429,7 @@ function App() {
             <Budget {...common} />
             <Recommendations {...common} />
             <Stranded telos={telos} showIds={showIds} openFile={openFile} />
-            <SubTabs telos={telos} openFile={openFile} />
+            <SubTabs telos={telos} />
             <Preferences telos={telos} openFile={openFile} />
           </div>
         )}
@@ -403,7 +442,7 @@ function App() {
             11 primitives · {telos.goals.length} goals · {telos.metrics.length} metrics · {telos.team.length} on team
           </span>
         </footer>
-      </main>
+      </div>
       <GoalModal telos={telos} goal={openGoal} onClose={() => setOpenGoal(null)} showIds={showIds} />
       <TraceModal telos={telos} id={traceId} onTrace={setTraceId} onClose={() => setTraceId(null)} />
       <TweakPanel vals={tweaks.vals} set={tweaks.set} visible={tweaks.visible} />

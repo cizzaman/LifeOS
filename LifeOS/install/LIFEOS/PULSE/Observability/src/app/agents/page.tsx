@@ -4,13 +4,16 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import SystemHealthVitals from "@/components/activity/insights/SystemHealthVitals";
 import CapabilityStrip from "@/components/activity/CapabilityStrip";
-import { PageShell, TabBar, type TabSpec } from "@/components/ui/chrome";
+import {
+  PageHeader,
+  PageShell,
+  TabBar,
+  type TabSpec,
+} from "@/components/ui/chrome";
 
 // The tab bodies are the heavy code on this route — WorkBoard pulls framer-motion,
-// ObservabilityDashboard pulls the live chart. Loading them eagerly made /agents
-// ~8× heavier than any other Pulse page (74 kB route). Split each into its own
-// chunk so the shell (vitals + strip + tabs) paints instantly and the active
-// tab's code streams in; the inactive tab never downloads until it's opened.
+// ObservabilityDashboard pulls the live chart. Split each into its own chunk so
+// the shell paints immediately and the inactive tab never downloads until opened.
 const TabFallback = () => (
   <div className="flex items-center justify-center h-64 text-ink-3 text-[13px]">Loading…</div>
 );
@@ -23,18 +26,6 @@ const ObservabilityDashboard = dynamic(() => import("@/components/activity/Obser
   loading: TabFallback,
 });
 
-// ─── Agents Page ───
-//
-// 2026-07-14 redesign: the mode-tab structure (Iterate/Optimize/Loop/Native)
-// died with the mode system (retired 2026-07-11). Two surfaces remain:
-//
-//   WORK     — the board: tracked runs as climbs (claims closing on evidence),
-//              untracked sessions as liveness. Data: /api/algorithm.
-//   ACTIVITY — the live event layer: hooks, tools, agents. Data: /api/events/recent.
-//
-// Phase visualization doctrine: lifecycle is DERIVED from run data
-// (src/lib/lifecycle.ts); nothing here renders declared phase stations.
-
 type Tab = "work" | "activity";
 
 const tabs: TabSpec<Tab>[] = [
@@ -46,12 +37,33 @@ export default function AgentsPage() {
   const [tab, setTab] = useState<Tab>("work");
 
   return (
-    <PageShell fullBleed>
+    <PageShell fullBleed className="gap-4">
+      <PageHeader
+        art="agents"
+        title="Agents"
+        subtitle="Track active work runs, open sessions, and live agent events."
+        help="Use Work to follow tracked runs closing on evidence, or switch to Activity for the real-time hook, tool, and subagent event stream."
+        techTitle="Agents & Live Activity Surfaces"
+        techEyebrow="Runtime Observability"
+        techSections={[
+          {
+            heading: "Work Board",
+            body: "Displays tracked runs as climbs (claims verified by evidence) alongside live untracked sessions. Lifecycle state is derived directly from run data.",
+            mono: "GET /api/algorithm · src/lib/lifecycle.ts",
+          },
+          {
+            heading: "Live Activity Stream",
+            body: "Real-time observability dashboard showing hooks, tool calls, and spawned agent events.",
+            mono: "GET /api/events/recent",
+          },
+        ]}
+      />
+
       <SystemHealthVitals />
       <CapabilityStrip />
 
       <TabBar
-        className="px-4 py-2 shrink-0 border-b border-line-2"
+        className="pt-2 shrink-0"
         tabs={tabs}
         active={tab}
         onChange={setTab}

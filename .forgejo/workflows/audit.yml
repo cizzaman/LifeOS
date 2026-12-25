@@ -1,0 +1,51 @@
+name: Dependency audit
+
+# bun audit against the bun.lock of Pulse, the Observability dashboard and TOOLS (make audit runs the same command
+# locally). It fails on any advisory and when a lockfile is missing. bun audit reads only bun.lock, so no install is
+# needed. It runs on main when a lockfile, the audit command or this file changes. There is no schedule here:
+# advisories published after that are caught by a scheduled dependency scan outside this repo.
+# runs-on and the Bun install follow ci.yml. timeout-minutes: Bun installs in about 3 s and the three audits take
+# about 1 s in an Ubuntu container with Node 22 (December 2026).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**/bun.lock'
+      - 'scripts/lifeos-ctl.sh'
+      - '.forgejo/workflows/audit.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  BUN_VERSION: 1.4.2
+
+jobs:
+  audit:
+    name: bun audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Bun
+        run: |
+          prefix="${RUNNER_TEMP:-/tmp}/bun-$BUN_VERSION"
+          for attempt in 1 2 3; do
+            timeout 120 npm install --no-save --no-audit --no-fund --prefix "$prefix" "bun@$BUN_VERSION" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 10
+          done
+          echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"
+          "$prefix/node_modules/.bin/bun" --version
+
+      - name: Audit the lockfiles
+        run: bash scripts/lifeos-ctl.sh audit

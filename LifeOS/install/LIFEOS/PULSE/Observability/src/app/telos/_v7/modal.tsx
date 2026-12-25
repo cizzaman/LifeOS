@@ -31,7 +31,13 @@ export function GoalModal({ telos, goal, onClose, showIds }: GoalModalProps) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={e=>e.stopPropagation()}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={goal.title}
+        onClick={e=>e.stopPropagation()}
+      >
         <header className="modal-head">
           <div>
             <div className="modal-eyebrow">
@@ -40,7 +46,7 @@ export function GoalModal({ telos, goal, onClose, showIds }: GoalModalProps) {
             </div>
             <h2 className="modal-title">{goal.title}</h2>
           </div>
-          <button className="modal-x" onClick={onClose}><Icons.X size={16}/></button>
+          <button type="button" className="modal-x" onClick={onClose} aria-label="Close"><Icons.X size={16}/></button>
         </header>
 
         <div className="modal-kpis">

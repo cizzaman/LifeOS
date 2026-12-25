@@ -42,6 +42,13 @@ function formatLabel(s: SnapshotMetric): string {
   return s.v.toString();
 }
 
+export function hasStillnessKitContent(telos: Telos): boolean {
+  const hasStreak = telos.owner.streak > 0;
+  const hasSnapshot = telos.snapshot.length > 0;
+  const centering = pickCenteringLine(telos);
+  return Boolean(hasStreak || hasSnapshot || centering);
+}
+
 export function StillnessKit({ telos }: StillnessKitProps) {
   const { owner, snapshot } = telos;
   const hasStreak = owner.streak > 0;
@@ -52,8 +59,11 @@ export function StillnessKit({ telos }: StillnessKitProps) {
   if (!hasStreak && !hasSnapshot && !centering) return null;
 
   return (
-    <aside className="stillness-kit" aria-label="stillness kit">
-      <span className="fig-hub stillness-kit-pulse" aria-hidden="true"><i /></span>
+    <aside className="stillness-kit" aria-label="Stillness status">
+      <div className="stillness-kit-head">
+        <span className="stillness-kit-label">Pulse</span>
+        <span className="fig-hub stillness-kit-pulse" aria-hidden="true"><i /></span>
+      </div>
 
       <div className="stillness-kit-body">
         {hasStreak && (

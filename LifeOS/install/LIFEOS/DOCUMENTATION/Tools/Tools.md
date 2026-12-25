@@ -487,21 +487,6 @@ The Monitor tool starts a background script whose stdout lines become chat notif
 - Handle transient failures: `curl ... || true` in poll loops.
 - Set `persistent: true` for session-length watches. Cancel with `TaskStop`.
 
-### Recipe: Agent Watchdog (auto-triggered by hook)
-
-The Pulse agent-guard hook automatically injects a watchdog reminder when background agents are spawned. The watchdog monitors tool-activity.jsonl for silence while agents are active:
-
-```bash
-Monitor({
-  description: "Agent watchdog",
-  persistent: true,
-  timeout_ms: 3600000,
-  command: "bun $HOME/.claude/LIFEOS/TOOLS/AgentWatchdog.ts"
-})
-```
-
-Alerts when no tool calls detected for 90 seconds with active agents. Rate-limited to one alert per 60 seconds. Runs for the session lifetime — covers all background agents.
-
 ### Recipe: Deploy Monitoring
 
 Watch a Cloudflare Pages or Workers deploy for completion or errors:

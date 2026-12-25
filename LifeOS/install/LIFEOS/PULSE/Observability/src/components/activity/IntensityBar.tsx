@@ -1,7 +1,7 @@
 "use client";
 
 import type { TimeRange } from "@/hooks/useChartData";
-import { TabBar } from "@/components/ui/chrome";
+import { InfoTip, TabBar } from "@/components/ui/chrome";
 
 interface IntensityBarProps {
   intensity: number;
@@ -23,9 +23,15 @@ export default function IntensityBar({
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2">
       {/* Events per minute */}
-      <div className="flex items-baseline gap-2 shrink-0">
-        <span className="mono text-[15px] text-ink-1">{eventsPerMinute}</span>
+      <div className="flex items-center gap-1.5 shrink-0">
+        <span className="mono text-[15px] text-ink-1 tabular-nums">{eventsPerMinute}</span>
         <span className="label-caps">ev/min</span>
+        <InfoTip
+          size="sm"
+          title="Activity Intensity"
+          text={`Current stream load: ${label} (${Math.round(intensity * 100)}% of peak rate).`}
+          label="About activity intensity"
+        />
       </div>
 
       {/* Intensity bar */}
@@ -33,7 +39,6 @@ export default function IntensityBar({
         <div
           className="progress-bar-fill"
           style={{ width: `${Math.max(5, intensity * 100)}%` }}
-          title={`Activity: ${label} (${Math.round(intensity * 100)}%)`}
         />
       </div>
 

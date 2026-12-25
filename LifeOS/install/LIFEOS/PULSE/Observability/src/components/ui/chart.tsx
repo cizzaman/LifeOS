@@ -52,7 +52,7 @@ const ChartContainer = React.forwardRef<
         data-chart={chartId}
         ref={ref}
         className={cn(
-          "flex aspect-video justify-center mono text-[10px] text-ink-3 [&_.recharts-cartesian-axis-tick_text]:fill-[color:var(--ink-3)] [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-[color:var(--line-1)] [&_.recharts-curve.recharts-tooltip-cursor]:stroke-[color:var(--line-3)] [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-none [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-[color:var(--line-1)] [&_.recharts-radial-bar-background-sector]:fill-[color:var(--line-1)] [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-[color:var(--surface-3)] [&_.recharts-reference-line_[stroke='#ccc']]:stroke-[color:var(--line-3)] [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-sector]:outline-none [&_.recharts-surface]:outline-none",
+          "flex aspect-video justify-center mono text-[12px] text-ink-3 [&_.recharts-cartesian-axis-tick_text]:fill-[color:var(--chart-axis)] [&_.recharts-cartesian-grid_line[stroke='#ccc']]:stroke-[color:var(--chart-grid)] [&_.recharts-curve.recharts-tooltip-cursor]:stroke-[color:var(--border-strong)] [&_.recharts-dot[stroke='#fff']]:stroke-transparent [&_.recharts-layer]:outline-none [&_.recharts-polar-grid_[stroke='#ccc']]:stroke-[color:var(--chart-grid)] [&_.recharts-radial-bar-background-sector]:fill-[color:var(--line-1)] [&_.recharts-rectangle.recharts-tooltip-cursor]:fill-[color:var(--card-hover)] [&_.recharts-reference-line_[stroke='#ccc']]:stroke-[color:var(--border-strong)] [&_.recharts-sector[stroke='#fff']]:stroke-transparent [&_.recharts-sector]:outline-none [&_.recharts-surface]:outline-none",
           className
         )}
         {...props}
@@ -179,7 +179,7 @@ const ChartTooltipContent = React.forwardRef<
       <div
         ref={ref}
         className={cn(
-          "grid min-w-[8rem] items-start gap-1.5 rounded-[10px] border border-line-3 bg-surface-1 px-2.5 py-1.5 mono text-[11px] text-ink-1",
+          "viz-tooltip grid min-w-[8rem] items-start gap-1.5",
           className
         )}
       >

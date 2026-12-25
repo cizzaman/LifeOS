@@ -1,0 +1,65 @@
+name: LifeOS CI
+
+# runs-on: the runner answers ubuntu-24.04, ubuntu-latest and its own label, never self-hosted: a self-hosted job
+# waits in the queue for a runner that does not exist. ubuntu-24.04 is a plain Ubuntu 24.04 job container with
+# Python 3 and Node 22 but no Bun, so the job installs a pinned Bun with npm and calls lifeos-ctl.sh without make.
+# The dependencies are installed from the lockfiles first, with a time limit and retries, so make ci also runs the
+# Observability tests and tsc, as it does locally.
+# No path filters: PublicRepoGuard scans every file, Markdown too, and some tests read Markdown. In Forgejo 15 a line that
+# starts with ! in paths-ignore also keeps the workflow from ever starting, and the first push of a new branch is
+# filtered on its last commit alone, so a branch that ends with a documentation commit would get no run.
+# The private blocklist of the guard exists only locally, so make test before pushing still checks more than this job.
+# timeout-minutes: the whole job took about 1.5 minutes in an 8-CPU Ubuntu container with Node 22 in December 2026
+# (Bun 3 s, installs 12 s, the gate under a minute with the Next build as the largest part).
+
+on:
+  push:
+    branches:
+      - main
+      - 'orch/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer run cancels an older one on the same branch or pull request, never on main.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  BUN_VERSION: 1.4.2
+
+jobs:
+  ci:
+    name: Test, Typecheck, Security & Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Bun
+        run: |
+          prefix="${RUNNER_TEMP:-/tmp}/bun-$BUN_VERSION"
+          for attempt in 1 2 3; do
+            timeout 120 npm install --no-save --no-audit --no-fund --prefix "$prefix" "bun@$BUN_VERSION" && break
+            [ "$attempt" -lt 3 ] || exit 1
+            sleep 10
+          done
+          echo "$prefix/node_modules/.bin" >> "$GITHUB_PATH"
+          "$prefix/node_modules/.bin/bun" --version
+
+      - name: Install dependencies from the lockfiles
+        run: |
+          for dir in LifeOS/install/LIFEOS/PULSE LifeOS/install/LIFEOS/PULSE/Observability LifeOS/install/LIFEOS/TOOLS; do
+            for attempt in 1 2 3; do
+              (cd "$dir" && timeout 180 bun install --frozen-lockfile) && break
+              [ "$attempt" -lt 3 ] || exit 1
+              sleep 10
+            done
+          done
+
+      - name: Run full LifeOS CI gate
+        run: bash scripts/lifeos-ctl.sh ci

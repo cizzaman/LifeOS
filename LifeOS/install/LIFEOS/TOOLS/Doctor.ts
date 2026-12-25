@@ -41,6 +41,11 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync, chmodSync, readdirS
 import { join, basename } from 'path';
 import { createHash, randomBytes } from 'crypto';
 import { homedir } from "node:os";
+import {
+  formatReadinessSummaryLine,
+  runReadinessChecks,
+  type ReadinessOptions,
+} from '../PULSE/modules/readiness.ts';
 
 const HOME = process.env.HOME ?? process.env.USERPROFILE ?? homedir();
 const CONFIG_ROOT = process.env.CLAUDE_CONFIG_DIR || join(HOME, '.claude');
@@ -723,7 +728,16 @@ async function probeAll(network: boolean): Promise<Manifest> {
   return m;
 }
 
-function renderTable(m: Manifest): string {
+export async function buildDoctorReadinessSummary(opts?: ReadinessOptions): Promise<string> {
+  try {
+    const report = await runReadinessChecks(opts);
+    return formatReadinessSummaryLine(report);
+  } catch (err) {
+    return `Readiness: unavailable (${err instanceof Error ? err.message : String(err)})`;
+  }
+}
+
+export function renderTable(m: Manifest, readinessSummary?: string | null): string {
   const lines: string[] = ['', 'LifeOS Doctor — capability check', ''];
   for (const cap of CAPS) {
     const r = m.capabilities[cap.id];
@@ -738,6 +752,9 @@ function renderTable(m: Manifest): string {
     if (r.state !== 'declined') lines.push(`   ${r.detail}`);
     if (r.state === 'broken' && r.fixCmd) lines.push(`   fix: ${r.fixCmd}`);
     lines.push('');
+  }
+  if (readinessSummary) {
+    lines.push(`${readinessSummary} — bun <configRoot>/LIFEOS/TOOLS/Readiness.ts`);
   }
   lines.push('Re-run any time: bun <configRoot>/LIFEOS/TOOLS/Doctor.ts  (add --network for live auth checks)');
   lines.push('Opt out of a capability forever: bun ... Doctor.ts decline <name>  — declined is silent, never nagged.');
@@ -800,83 +817,90 @@ function reconcileHooks(): { unwired: string[]; missing: string[]; note: string 
   return { unwired, missing, note: 'v1 reconciles declared (hooks/ dir) vs registered (settings.json); observed-fire evidence deferred' };
 }
 
-const args = process.argv.slice(2);
-const flag = (f: string) => args.includes(f);
+async function runDoctorCli(): Promise<void> {
+  const args = process.argv.slice(2);
+  const flag = (f: string) => args.includes(f);
 
-if (flag('--statusline')) {
-  console.log(statuslineGlyph());
-  process.exit(0);
-}
+  if (flag('--statusline')) {
+    console.log(statuslineGlyph());
+    process.exit(0);
+  }
 
-if (flag('--reconcile')) {
-  const r = reconcileHooks();
-  console.log(JSON.stringify(r, null, 2));
-  process.exit(0);
-}
+  if (flag('--reconcile')) {
+    const r = reconcileHooks();
+    console.log(JSON.stringify(r, null, 2));
+    process.exit(0);
+  }
 
-if (flag('--hooks')) {
-  const problems = hookInterpreterProblems();
-  if (!problems.length) {
-    console.log('hook interpreters: every registered hook resolves ✅');
+  if (flag('--hooks')) {
+    const problems = hookInterpreterProblems();
+    if (!problems.length) {
+      console.log('hook interpreters: every registered hook resolves ✅');
+    } else {
+      console.log(`hook interpreters: ${problems.length} hook(s) cannot start —\n`);
+      for (const p of problems) console.log(`  ✗ ${p}`);
+      console.log('\nA hook that cannot start fails silently: no gate, no enforcement, just');
+      console.log('`env: <interp>: No such file or directory` on a stderr nobody reads. Fix by');
+      console.log('installing the interpreter, or `chmod +x` / restoring the `#!` line on the hook.');
+      console.log('Do NOT hardcode a resolved PATH into settings.json — that PATH would then');
+      console.log('apply to every session Bash call (public issue #1600, @cristbc).');
+    }
+    process.exit(0);
+  }
+
+  if (flag('--reclaim')) {
+    await reclaimShadows();
+    process.exit(0);
+  }
+
+  if (flag('--verify')) {
+    if (!existsSync(MANIFEST)) { console.log('no manifest yet — run Doctor first'); process.exit(0); }
+    const m: Manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
+    const ok = !!m.integrity && m.integrity === computeIntegrity(m);
+    console.log(ok ? 'integrity OK' : 'INTEGRITY FAILURE — manifest was edited outside Doctor. Re-run Doctor to regenerate.');
+    process.exit(ok ? 0 : 2);
+  }
+
+  if (args[0] === 'decline' || args[0] === 'enable') {
+    const id = args[1];
+    const cap = CAPS.find(c => c.id === id);
+    if (!cap) { console.log(`unknown capability "${id}" — known: ${CAPS.map(c => c.id).join(', ')}`); process.exit(0); }
+    const m = loadManifest();
+    if (args[0] === 'decline') {
+      m.capabilities[id] = {
+        state: 'declined', checkedAt: new Date().toISOString(), ttlHours: 24 * 365,
+        detail: 'declined by user — permanently silent', fixCmd: null, probeClass: 'offline',
+      };
+      m.ackedBroken = (m.ackedBroken || []).filter(x => x !== id);
+      console.log(`${cap.title}: off (declined). It will never warn or nag. Re-enable: bun ... Doctor.ts enable ${id}`);
+    } else {
+      delete m.capabilities[id];
+      console.log(`${cap.title}: re-enabled — run Doctor to probe it.`);
+    }
+    saveManifest(m);
+    process.exit(0);
+  }
+
+  if (args[0] === 'ack') {
+    const m = loadManifest();
+    m.ackedBroken = Object.entries(m.capabilities)
+      .filter(([, r]) => r.state === 'broken').map(([id]) => id);
+    saveManifest(m);
+    console.log(`acknowledged ${m.ackedBroken.length} broken capabilit${m.ackedBroken.length === 1 ? 'y' : 'ies'} — statusline stays quiet until something NEW regresses.`);
+    process.exit(0);
+  }
+
+  const network = flag('--network') && !flag('--no-network');
+  const m = await probeAll(network);
+  if (flag('--json')) {
+    console.log(JSON.stringify(m, null, 2));
   } else {
-    console.log(`hook interpreters: ${problems.length} hook(s) cannot start —\n`);
-    for (const p of problems) console.log(`  ✗ ${p}`);
-    console.log('\nA hook that cannot start fails silently: no gate, no enforcement, just');
-    console.log('`env: <interp>: No such file or directory` on a stderr nobody reads. Fix by');
-    console.log('installing the interpreter, or `chmod +x` / restoring the `#!` line on the hook.');
-    console.log('Do NOT hardcode a resolved PATH into settings.json — that PATH would then');
-    console.log('apply to every session Bash call (public issue #1600, @cristbc).');
+    const readinessLine = await buildDoctorReadinessSummary();
+    console.log(renderTable(m, readinessLine));
   }
   process.exit(0);
 }
 
-if (flag('--reclaim')) {
-  await reclaimShadows();
-  process.exit(0);
+if ((import.meta as ImportMeta & { main?: boolean }).main) {
+  await runDoctorCli();
 }
-
-if (flag('--verify')) {
-  if (!existsSync(MANIFEST)) { console.log('no manifest yet — run Doctor first'); process.exit(0); }
-  const m: Manifest = JSON.parse(readFileSync(MANIFEST, 'utf8'));
-  const ok = !!m.integrity && m.integrity === computeIntegrity(m);
-  console.log(ok ? 'integrity OK' : 'INTEGRITY FAILURE — manifest was edited outside Doctor. Re-run Doctor to regenerate.');
-  process.exit(ok ? 0 : 2);
-}
-
-if (args[0] === 'decline' || args[0] === 'enable') {
-  const id = args[1];
-  const cap = CAPS.find(c => c.id === id);
-  if (!cap) { console.log(`unknown capability "${id}" — known: ${CAPS.map(c => c.id).join(', ')}`); process.exit(0); }
-  const m = loadManifest();
-  if (args[0] === 'decline') {
-    m.capabilities[id] = {
-      state: 'declined', checkedAt: new Date().toISOString(), ttlHours: 24 * 365,
-      detail: 'declined by user — permanently silent', fixCmd: null, probeClass: 'offline',
-    };
-    m.ackedBroken = (m.ackedBroken || []).filter(x => x !== id);
-    console.log(`${cap.title}: off (declined). It will never warn or nag. Re-enable: bun ... Doctor.ts enable ${id}`);
-  } else {
-    delete m.capabilities[id];
-    console.log(`${cap.title}: re-enabled — run Doctor to probe it.`);
-  }
-  saveManifest(m);
-  process.exit(0);
-}
-
-if (args[0] === 'ack') {
-  const m = loadManifest();
-  m.ackedBroken = Object.entries(m.capabilities)
-    .filter(([, r]) => r.state === 'broken').map(([id]) => id);
-  saveManifest(m);
-  console.log(`acknowledged ${m.ackedBroken.length} broken capabilit${m.ackedBroken.length === 1 ? 'y' : 'ies'} — statusline stays quiet until something NEW regresses.`);
-  process.exit(0);
-}
-
-const network = flag('--network') && !flag('--no-network');
-const m = await probeAll(network);
-if (flag('--json')) {
-  console.log(JSON.stringify(m, null, 2));
-} else {
-  console.log(renderTable(m));
-}
-process.exit(0);

@@ -1,0 +1,16 @@
+[Unit]
+Description=LifeOS DictationPreroll Rolling Audio Ring-Buffer Daemon
+Documentation=file://%h/.claude/LIFEOS/DOCUMENTATION/Setup/Dictation.md
+After=pipewire.service pipewire-pulse.service
+Wants=pipewire.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 %h/.claude/LIFEOS/DICTATION/preroll_audio.py --cache-dir %h/.cache/lifeos-dictation serve --ring-seconds 2
+Restart=on-failure
+RestartSec=2
+Environment=PYTHONUNBUFFERED=1
+Nice=-5
+
+[Install]
+WantedBy=default.target

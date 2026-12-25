@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "title": "LifeOS Dokumentasjonsportal",
+  "subtitle": "Levende arkitektur, sikkerhetsmodell, arbeidsflater, utvidbarhet og drift i LifeOS.",
+  "parts": [
+    {
+      "id": "oversikt",
+      "number": "Del 1",
+      "title": "Oversikt",
+      "summary": "Helhetsbildet av LifeOS, designsystemet med seks kanoniske temaer og skillet mellom offentlig kjerne og privat brukerlag.",
+      "chapters": [
+        "01-overview"
+      ]
+    },
+    {
+      "id": "kjerne-sikkerhet",
+      "number": "Del 2",
+      "title": "Kjerne & sikkerhet",
+      "summary": "Pulse som samlet lokal daemon, modulbrytere, lokal SQLite-lagring, sikkerhetsvakter, kryptering og personvern.",
+      "chapters": [
+        "02-pulse-runtime",
+        "03-security-privacy"
+      ]
+    },
+    {
+      "id": "arbeidsflater-ai",
+      "number": "Del 3",
+      "title": "Arbeidsflater & AI",
+      "summary": "Kommandopalett, sentral tastaturmotor, Spør-panel med Billing Guard, krypterte endringsønsker, arbeidsliste og varsler.",
+      "chapters": [
+        "04-search-shortcuts-ai",
+        "05-wishes-worklist-notifications"
+      ]
+    },
+    {
+      "id": "utvidbarhet-mcp",
+      "number": "Del 4",
+      "title": "Utvidbarhet & MCP",
+      "summary": "Egne dashbord, automasjoner, opphavsløs Workshop-sandkasse, operasjonskatalog, MCP og nettverksisolert PDF-eksport.",
+      "chapters": [
+        "06-dashboards-workshop-mcp"
+      ]
+    },
+    {
+      "id": "drift-kvalitet",
+      "number": "Del 5",
+      "title": "Drift & kvalitet",
+      "summary": "Planlagte jobber, trafikk- og driftslogger, sikkerhetskopiering, SHA-256 kildefingeravtrykk og automatiske kvalitetskontroller.",
+      "chapters": [
+        "07-operations-backup-ci"
+      ]
+    }
+  ]
+}

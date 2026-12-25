@@ -1,0 +1,7 @@
+# Kjente gitleaks-treff i filer fra upstream som allerede er offentlige.
+# Ingen er ekte hemmeligheter: eksempel i dokumentasjon, appens offentlige
+# klient-ID, testdata i et filter og en eksempel-JWT i et mønster.
+LifeOS/install/LIFEOS/DOCUMENTATION/Arbol/ArbolSystem.md:curl-auth-header:215
+LifeOS/install/LIFEOS/TOOLS/healthsync/eightsleep.ts:generic-api-key:31
+LifeOS/install/skills/Daemon/Tools/SecurityFilter.ts:generic-api-key:307
+LifeOS/install/skills/Fabric/Patterns/write_nuclei_template_rule/system.md:jwt:414

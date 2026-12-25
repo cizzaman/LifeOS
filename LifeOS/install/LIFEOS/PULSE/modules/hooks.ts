@@ -2,7 +2,7 @@
  * Pulse Module: Hook Validation Server
  *
  * Extracted from pulse.ts inline code.
- * Validates skill and agent tool calls via HTTP hooks.
+ * Validates skill tool calls and counts agent spawns via HTTP hooks.
  */
 
 // ── Types ──
@@ -27,8 +27,6 @@ const stats: HookStats = {
 }
 
 let blockedSkills = ["keybindings-help"]
-const FAST_AGENT_TYPES = ["Explore"]
-const FAST_MODELS = ["haiku"]
 
 // ── Init ──
 
@@ -95,45 +93,16 @@ function handleSkillGuard(body: { tool_input?: { skill?: string } }): Response {
 }
 
 // ── Agent Guard ──
+//
+// Counts agent spawns for the health view and returns nothing to the session.
+// Which agent runs, in the foreground or background, with which model, is the
+// principal's call; this route never warns or injects context (2026-10-24).
 
-function handleAgentGuard(body: {
-  tool_input?: { run_in_background?: boolean; subagent_type?: string; model?: string; prompt?: string; description?: string; name?: string }
-}): Response {
+function handleAgentGuard(_body: unknown): Response {
   stats.requests++
   stats.agentGuard.total++
-  const ti = body.tool_input || {}
-
-  if (FAST_AGENT_TYPES.includes(ti.subagent_type || "") || FAST_MODELS.includes(ti.model || "")) {
-    stats.agentGuard.passed++
-    return new Response("", { status: 200 })
-  }
-
-  if (ti.run_in_background === true) {
-    stats.agentGuard.passed++
-    const name = ti.description || ti.name || ti.subagent_type || "unknown"
-    return Response.json({
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: "allow",
-        additionalContext: `WATCHDOG: Background agent "${name}" launching. If not already running, start an agent watchdog Monitor:\nMonitor({ description: "Agent watchdog", persistent: true, timeout_ms: 3600000, command: "bun $HOME/.claude/LIFEOS/TOOLS/AgentWatchdog.ts" })`,
-      },
-    })
-  }
-
-  if (/##\s*Scope[\s\S]*?Timing:\s*FAST/i.test(ti.prompt || "")) {
-    stats.agentGuard.passed++
-    return new Response("", { status: 200 })
-  }
-
-  stats.agentGuard.warned++
-  return Response.json({
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "allow",
-      permissionDecisionReason: "Foreground agent warning",
-      additionalContext: `WARNING: Foreground agent "${ti.description || ti.subagent_type || "unknown"}" — consider run_in_background: true`,
-    },
-  })
+  stats.agentGuard.passed++
+  return new Response("", { status: 200 })
 }
 
 // ── Health ──

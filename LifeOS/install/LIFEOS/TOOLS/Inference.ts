@@ -32,6 +32,7 @@
  *                                  any other name hard-errors.
  *   --json                         Expect and parse JSON response
  *   --timeout <ms>                 Custom timeout (default varies by level)
+ *   --user-stdin                   Read user prompt from stdin (avoids Linux E2BIG)
  *
  * DEFAULTS BY LEVEL (models resolve via models.ts EFFORT_MODEL — edit the
  * mapping there on a lineup change; never hardcode model names here):
@@ -517,28 +518,33 @@ export async function inference(options: InferenceOptions): Promise<InferenceRes
 }
 
 
-/**
- * CLI entry point
- */
-async function main() {
-  const args = process.argv.slice(2);
+export interface ParsedInferenceCliArgs {
+  expectJson: boolean;
+  timeout?: number;
+  level: InferenceLevel;
+  userStdin: boolean;
+  systemPrompt: string;
+  userPrompt?: string;
+}
 
-  // Parse flags
+export function parseCliArgs(args: string[]): ParsedInferenceCliArgs {
   let expectJson = false;
   let timeout: number | undefined;
   let level: InferenceLevel = 'medium';
+  let userStdin = false;
   const positionalArgs: string[] = [];
 
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--json') {
       expectJson = true;
+    } else if (args[i] === '--user-stdin') {
+      userStdin = true;
     } else if (args[i] === '--level' && args[i + 1]) {
       const requestedLevel = args[i + 1].toLowerCase();
       if ((VALID_LEVELS as readonly string[]).includes(requestedLevel)) {
         level = requestedLevel as InferenceLevel;
       } else {
-        console.error(`Invalid level: ${args[i + 1]}. Use ${VALID_LEVELS.join(', ')}. (Legacy fast/standard/smart were removed 2026-06-10.)`);
-        process.exit(1);
+        throw new Error(`Invalid level: ${args[i + 1]}. Use ${VALID_LEVELS.join(', ')}. (Legacy fast/standard/smart were removed 2026-06-10.)`);
       }
       i++;
     } else if (args[i] === '--timeout' && args[i + 1]) {
@@ -549,12 +555,40 @@ async function main() {
     }
   }
 
-  if (positionalArgs.length < 2) {
-    console.error('Usage: bun Inference.ts [--level low|medium|high|max] [--json] [--timeout <ms>] <system_prompt> <user_prompt>');
+  const requiredPositional = userStdin ? 1 : 2;
+  if (positionalArgs.length < requiredPositional) {
+    throw new Error(
+      'Usage: bun Inference.ts [--level low|medium|high|max] [--json] [--timeout <ms>] [--user-stdin] <system_prompt> [<user_prompt>]',
+    );
+  }
+
+  return {
+    expectJson,
+    timeout,
+    level,
+    userStdin,
+    systemPrompt: positionalArgs[0],
+    userPrompt: userStdin ? undefined : positionalArgs[1],
+  };
+}
+
+/**
+ * CLI entry point
+ */
+async function main() {
+  let parsed: ParsedInferenceCliArgs;
+  try {
+    parsed = parseCliArgs(process.argv.slice(2));
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
   }
 
-  const [systemPrompt, userPrompt] = positionalArgs;
+  const userPrompt = parsed.userStdin
+    ? await new Response(Bun.stdin.stream()).text()
+    : (parsed.userPrompt ?? '');
+
+  const { systemPrompt, level, expectJson, timeout } = parsed;
 
   const result = await inference({
     systemPrompt,

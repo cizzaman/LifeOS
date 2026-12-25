@@ -9,7 +9,37 @@ import EmptyStateGuide from "@/components/EmptyStateGuide";
 import { Search, X } from "lucide-react";
 import Link from "next/link";
 import { wikiPageUrl } from "@/lib/wiki-links";
-import { PageShell, PageHeader, Panel, PanelHeader, StatTile, Pill } from "@/components/ui/chrome";
+import { useObserverMode } from "@/contexts/ObserverModeContext";
+import {
+  normalizeRemoteSearchResponse,
+  safeLocalUrl,
+} from "@/lib/palette/search-kit";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  StatTile,
+  Pill,
+  ColumnTip,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
+
+const KNOWLEDGE_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Memory archive layout",
+    body: "All personal knowledge notes, work ISAs, lessons, and wisdom entries live as markdown files with YAML frontmatter under ~/.claude/LIFEOS/MEMORY/ and are indexed via /api/wiki.",
+    mono: "~/.claude/LIFEOS/MEMORY/",
+  },
+  {
+    heading: "Search & ranking",
+    body: "Instant full-text search uses POST /api/search (scope: wiki) so search terms never appear in URLs or access logs, grouping matches by category.",
+  },
+  {
+    heading: "Connected graph",
+    body: "Notes link together through [[wikilinks]], frontmatter related fields, and shared tags. Open /memory/graph to explore the entire corpus visually.",
+  },
+];
 
 interface WikiPage {
   slug: string;
@@ -62,19 +92,21 @@ interface PageDetail {
 }
 
 interface SearchHit {
-  slug: string;
+  id: string;
   title: string;
   category: string;
-  excerpt: string;
+  href: string;
+  subtitle?: string;
+  excerpt?: string;
   score: number;
-  author?: string;
-  source?: string;
-  sourceUrl?: string;
-  postDate?: string;
 }
 
 const SEARCH_CATEGORY_LABELS: Record<string, string> = {
   "system-doc": "System",
+  doc: "System",
+  "portal-chapter": "Docs Portal",
+  "portal-glossary": "Glossary",
+  wiki: "Wiki",
   person: "People",
   company: "Companies",
   idea: "Ideas",
@@ -87,6 +119,7 @@ const SEARCH_CATEGORY_LABELS: Record<string, string> = {
 };
 
 function KnowledgeHeroSearch({ totalPages }: { totalPages: number }) {
+  const { observerMode } = useObserverMode();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<SearchHit[]>([]);
   const [loading, setLoading] = useState(false);
@@ -94,26 +127,57 @@ function KnowledgeHeroSearch({ totalPages }: { totalPages: number }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (!query.trim()) {
+    const trimmed = query.trim();
+    if (!trimmed) {
       setResults([]);
+      setLoading(false);
       return;
     }
+    const controller = new AbortController();
     const timer = setTimeout(async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/wiki/search?q=${encodeURIComponent(query)}&limit=40`);
-        if (res.ok) {
+        const res = await fetch("/api/search", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(observerMode ? { "X-LifeOS-Observer": "1" } : {}),
+          },
+          body: JSON.stringify({
+            q: trimmed,
+            scope: "wiki",
+            limit: 30,
+            ...(observerMode ? { observer: true } : {}),
+          }),
+          signal: controller.signal,
+        });
+        if (res.ok && !controller.signal.aborted) {
           const data = await res.json();
-          setResults(data.results || []);
+          const normalized = normalizeRemoteSearchResponse(data);
+          const mapped: SearchHit[] = normalized.hits.map((hit) => ({
+            id: hit.id,
+            title: hit.title,
+            category: hit.badge || "wiki",
+            href: safeLocalUrl(hit.href, "/memory/knowledge"),
+            subtitle: hit.subtitle,
+            excerpt: hit.excerpt,
+            score: hit.score,
+          }));
+          setResults(mapped);
         }
       } catch {
-        // ignore
+        // ignore aborted or transient network errors
       } finally {
-        setLoading(false);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
       }
     }, 150);
-    return () => clearTimeout(timer);
-  }, [query]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [query, observerMode]);
 
   const grouped = results.reduce<Record<string, SearchHit[]>>((acc, r) => {
     const cat = r.category;
@@ -138,7 +202,7 @@ function KnowledgeHeroSearch({ totalPages }: { totalPages: number }) {
                 inputRef.current?.blur();
               } else if (e.key === "Enter" && results[0]) {
                 e.preventDefault();
-                router.push(wikiPageUrl(results[0].category, results[0].slug));
+                router.push(safeLocalUrl(results[0].href, "/memory/knowledge"));
               }
             }}
             placeholder={`Search ${totalPages.toLocaleString()} entries — people, companies, ideas, blogs, books…`}
@@ -148,11 +212,12 @@ function KnowledgeHeroSearch({ totalPages }: { totalPages: number }) {
           />
           {query && (
             <button
+              type="button"
               onClick={() => {
                 setQuery("");
                 inputRef.current?.focus();
               }}
-              className="text-ink-3 hover:text-ink-1 shrink-0 transition-colors"
+              className="text-ink-3 hover:text-ink-1 shrink-0 transition-colors cursor-pointer"
               aria-label="Clear search"
             >
               <X className="w-4 h-4" strokeWidth={1.5} />
@@ -179,21 +244,21 @@ function KnowledgeHeroSearch({ totalPages }: { totalPages: number }) {
                   <div key={cat}>
                     <div className="flex items-center gap-2 px-5 py-2 border-b border-line-1">
                       <span className="label-caps">{label}</span>
-                      <span className="ml-auto mono text-[10px] text-ink-3">{items.length}</span>
+                      <span className="ml-auto mono text-[12px] text-ink-3">{items.length}</span>
                     </div>
                     {items.map((r) => (
                       <Link
-                        key={r.slug + r.category}
-                        href={wikiPageUrl(r.category, r.slug)}
+                        key={r.id}
+                        href={r.href}
                         className="flex flex-col gap-1.5 px-5 py-2.5 hover:bg-surface-3 transition-colors border-b border-line-1"
                       >
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                           <span className="flex-1 min-w-0 break-words text-ink-1" style={{ fontSize: 14 }}>
                             {r.title}
                           </span>
-                          {r.author && (
-                            <span className="text-ink-2" style={{ fontSize: 13 }}>
-                              {r.author}
+                          {r.subtitle && (
+                            <span className="text-ink-2 break-words" style={{ fontSize: 13 }}>
+                              {r.subtitle}
                             </span>
                           )}
                         </div>
@@ -225,7 +290,7 @@ function KnowledgeLanding({ data }: { data: WikiIndex }) {
   const isFreshInstall = data.stats.totalPages === 0;
 
   return (
-    <div className="h-full overflow-y-auto">
+    <div className="h-full overflow-y-auto p-6 max-sm:p-4">
       <PageShell>
         {isFreshInstall && (
           <EmptyStateGuide
@@ -236,8 +301,13 @@ function KnowledgeLanding({ data }: { data: WikiIndex }) {
         )}
 
         <PageHeader
+          art="knowledge"
           title="Cortex"
-          subtitle="The memory system — everything we know, searchable, browsable, one graph"
+          subtitle="Search and browse everything your system remembers."
+          help="Your unified memory archive covering people, companies, ideas, blogs, books, research, work sessions, lessons, and wisdom."
+          techTitle="Cortex — Memory & Knowledge Archive"
+          techEyebrow="Memory Index"
+          techSections={KNOWLEDGE_TECH_SECTIONS}
         />
 
         <KnowledgeHeroSearch totalPages={data.stats.totalPages} />
@@ -245,23 +315,34 @@ function KnowledgeLanding({ data }: { data: WikiIndex }) {
         {/* Stats */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {[
-            { label: "People", count: data.stats.totalPeople },
-            { label: "Companies", count: data.stats.totalCompanies },
-            { label: "Ideas", count: data.stats.totalIdeas },
-            { label: "Blogs", count: data.stats.totalBlogs ?? 0 },
-            { label: "Books", count: data.stats.totalBooks ?? 0 },
-            { label: "Research", count: data.stats.totalResearch ?? 0 },
-            { label: "ISAs", count: data.stats.totalIsas ?? 0 },
-            { label: "Lessons", count: data.stats.totalLessons ?? 0 },
-            { label: "Wisdom", count: data.stats.totalWisdom ?? 0 },
-          ].map(({ label, count }) => (
-            <StatTile key={label} label={label} value={count} />
+            { label: "People", count: data.stats.totalPeople, tip: "Profiles and notes on individuals in your network and research." },
+            { label: "Companies", count: data.stats.totalCompanies, tip: "Organizations, startups, and institutions tracked in memory." },
+            { label: "Ideas", count: data.stats.totalIdeas, tip: "Captured concepts, notes, and sparks promoted into Knowledge." },
+            { label: "Blogs", count: data.stats.totalBlogs ?? 0, tip: "Saved essays, articles, and blog posts." },
+            { label: "Books", count: data.stats.totalBooks ?? 0, tip: "Book notes, highlights, and reading summaries." },
+            { label: "Research", count: data.stats.totalResearch ?? 0, tip: "Deep dives, technical investigations, and reference briefs." },
+            { label: "ISAs", count: data.stats.totalIsas ?? 0, tip: "Ideal State Artifacts capturing project specifications and criteria." },
+            { label: "Lessons", count: data.stats.totalLessons ?? 0, tip: "Distilled lessons learned from completed work sessions." },
+            { label: "Wisdom", count: data.stats.totalWisdom ?? 0, tip: "Durable principles, mental models, and curated insights." },
+          ].map(({ label, count, tip }) => (
+            <StatTile key={label} label={label} value={count} tip={tip} />
           ))}
         </div>
 
         {/* Recent changes */}
-        <Panel className="p-0">
-          <PanelHeader title="Recent Changes" className="px-5 pt-5 mb-0" />
+        <Panel className="p-0 overflow-hidden">
+          <PanelHeader title="Recent Changes" className="px-5 pt-5 mb-3" />
+          <div className="hidden sm:flex items-center gap-x-3 px-5 py-2 border-y border-line-2 label-caps text-ink-3">
+            <span className="w-24 shrink-0">
+              <ColumnTip label="Type" tip="Memory object category for this entry." />
+            </span>
+            <span className="flex-1 min-w-0">
+              <ColumnTip label="Title" tip="Note title; click any row to read the full markdown entry." />
+            </span>
+            <span className="shrink-0">
+              <ColumnTip label="Updated" align="right" tip="Date this entry was last modified on disk." />
+            </span>
+          </div>
           <div className="divide-y divide-line-1">
             {knowledgeEntries.slice(0, 20).map((page) => {
               return (
@@ -270,7 +351,7 @@ function KnowledgeLanding({ data }: { data: WikiIndex }) {
                   href={wikiPageUrl(page.category, page.slug)}
                   className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-3 hover:bg-surface-3 transition-colors"
                 >
-                  <Pill className="w-20 shrink-0">{page.category}</Pill>
+                  <Pill className="w-24 shrink-0">{page.category}</Pill>
                   <span className="min-w-0 flex-1 break-words text-ink-1" style={{ fontSize: 14 }}>
                     {page.title}
                   </span>

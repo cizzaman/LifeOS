@@ -40,9 +40,11 @@
  * - WRONG.md - Things I was wrong about
  */
 
+import { homedir } from 'node:os';
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
-import { getPrincipal } from '../../../hooks/lib/identity';
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { getPrincipal }: typeof import('../../../hooks/lib/identity') = await import(join(process.env.HOME ?? homedir(), '.claude/hooks/lib/identity.ts'));
 
 const TELOS_DIR = join(process.env.HOME!, '.claude', 'LIFEOS', 'USER', 'TELOS');
 const BACKUPS_DIR = join(TELOS_DIR, 'Backups');

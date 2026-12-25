@@ -2,7 +2,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { PULSE_BASE } from "../../../LIFEOS/PULSE/endpoint";
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { PULSE_BASE }: typeof import("../../../LIFEOS/PULSE/endpoint") = await import(join(process.env.HOME ?? homedir(), ".claude/LIFEOS/PULSE/endpoint.ts"));
 
 type FlagValue = string | boolean;
 type ParsedArgs = {

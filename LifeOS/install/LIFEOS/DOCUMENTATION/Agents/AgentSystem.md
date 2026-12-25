@@ -1,5 +1,5 @@
 ---
-version: 1.7.0
+version: 1.8.0
 ---
 
 # LifeOS Agent System
@@ -7,6 +7,8 @@ version: 1.7.0
 > Agents are how the LifeOS parallelizes the hill-climb. One DA fronts the system (thesis: `../LifeOs/LifeOsThesis.md`), but closing a current→ideal-state gap often takes many hands — research fanned out, code written, work audited cross-vendor. The routing rules below exist so that fan-out stays deterministic and the right kind of worker handles each leg of the climb.
 
 **Authoritative reference for agent routing in LifeOS. Three distinct systems exist—never confuse them.**
+
+**The principal decides.** Every agent type has every tool and can be used for anything he asks, with the model and effort he picks. The routing below is the DA's default when he hasn't said; it never overrides, refuses or second-guesses his choice.
 
 ---
 
@@ -16,7 +18,7 @@ LifeOS has three agent systems that serve different purposes. Confusing them cau
 
 | System | What It Is | When to Use | Has Unique Voice? |
 |--------|-----------|-------------|-------------------|
-| **Agent Tool Subagent Types** | Built-in types plus file-backed agents in `agents/` (Explore, Plan, general-purpose, Forge, Max, the researchers) | Internal workflow use ONLY | No |
+| **Agent Tool Subagent Types** | Built-in types plus file-backed agents in `agents/` (Explore, Plan, general-purpose, Forge, Max, Gemini, Grok, the researchers) | Anything the principal asks; also skills and workflows | No |
 | **Named Agents** | Persistent identities with backstories and voices (your own personas) | Recurring work, voice output, relationships | Yes |
 | **Custom Agents** | Agents composed as inline briefs (role/perspective/voice written into the prompt), launched with `general-purpose` | When user says "custom agents" | Yes (described in the brief) |
 
@@ -58,7 +60,7 @@ Agent({ subagent_type: "general-purpose", prompt: "You are a skeptical UX critic
 | (Code implementation, standard) | `general-purpose` + senior-engineer/TDD brief | `Agent({ subagent_type: "general-purpose", prompt: "Senior engineer, TDD. …" })` |
 | (Production-grade code, a "no shortcuts" directive, OR named "Forge") | Forge (cross-vendor, OpenAI lineage via `codex exec`) | `Agent({ subagent_type: "Forge" })` |
 | (Cross-vendor audit, OPTIONAL — Algorithm's discretion) | Forge in audit mode (read-only, OpenAI lineage) | `Agent({ subagent_type: "Forge", prompt: "MODE: audit\n…" })` |
-| (Heavy analysis on a hard problem, OR scrutiny on super-sensitive work: public releases, security boundaries, irreversible actions, OR named "Max") | Max (Anthropic top rung via the `fable` alias, read-only) | `Agent({ subagent_type: "Max" })` |
+| (Build or heavy analysis that deserves Opus at max effort, OR scrutiny on super-sensitive work: public releases, security boundaries, irreversible actions, OR named "Max") | Max (Opus at max effort, full tools; observation-only in audits) | `Agent({ subagent_type: "Max" })` |
 | (Architecture/design) | `general-purpose` + system-design brief | `Agent({ subagent_type: "general-purpose", prompt: "System design / distributed systems. …" })` |
 | (Claude Code hooks, settings, commands, MCP, agents, API) | Claude Code Guide | `Agent({ subagent_type: "claude-code-guide" })` — verify latest features before implementing |
 
@@ -79,9 +81,9 @@ Agent({ subagent_type: "general-purpose", prompt: "You are an analytical, synthe
 
 ---
 
-## ⚠️ Agent Tool Subagent Types — INTERNAL WORKFLOW USE ONLY
+## Agent Tool Subagent Types
 
-**These are NOT for user-requested custom/specialized agents.** When the user asks for specialized agents, custom agents, or agents with unique perspectives, write an inline brief and launch with `general-purpose` (as Council/RedTeam/Ideate do). See Routing Rules above.
+When the principal asks for *custom* agents with their own perspectives, write an inline brief and launch with `general-purpose` (as Council/RedTeam/Ideate do). See Routing Rules above. Any type below can also be used directly for anything he asks.
 
 These are the types available to the **Agent** tool — built-ins plus the file-backed agents in `~/.claude/agents/`. The dispatch tool is `Agent(...)`; the older `Task(...)` call is retired and blocked by the `/ic` `retired-tokens` gate.
 
@@ -91,12 +93,14 @@ These are the types available to the **Agent** tool — built-ins plus the file-
 | `Explore` | Codebase exploration | Finding files, understanding structure |
 | `Plan` | Implementation planning | Plan mode |
 | `Forge` | Cross-vendor coder + auditor (OpenAI lineage via `codex exec`; model resolved from `CROSS_VENDOR` in models.ts) — `MODE: build` writes production code, `MODE: audit` is the read-only cross-vendor VERIFY pass (folded in the former Cato agent) | Production-grade code; optional cross-vendor audit on high-impact work (Algorithm's discretion — effort tiers were retired 2026-07-11) |
-| `Max` | Anthropic-family deep-analysis agent (top rung via the `fable` alias; Edit/Write denied at the permission layer). Shares one personality with Forge — inlined byte-identically in both agent files, held there by the `/ic` `agent-shared-blocks` gate, so the two characters cannot drift | Genuinely hard analysis, and the added scrutiny pass on super-sensitive work (public LifeOS releases, security boundaries, irreversible actions). On public-or-permanent work, run alongside Forge: Max brings depth, Forge brings a different vendor's distribution |
+| `Max` | Anthropic-family top-rung agent (Opus at max effort, `model: opus` + `effort: max`; full tools, observation-only in audit mode, labels a review of his own build as self-review). Shares one personality with Forge — inlined byte-identically in both agent files, held there by the `/ic` `agent-shared-blocks` gate, so the two characters cannot drift | Genuinely hard analysis, and the added scrutiny pass on super-sensitive work (public LifeOS releases, security boundaries, irreversible actions). On public-or-permanent work, run alongside Forge: Max brings depth, Forge brings a different vendor's distribution |
 | `claude-code-guide` | Claude Code knowledge (hooks, settings, slash commands, MCP, agent types, keybindings, IDE, Agent SDK, Claude API) | Any task involving Claude Code internals — freshness check before implementing |
-| `ClaudeResearcher` | Ava Sterling — academic/scholarly research via Claude WebSearch; query decomposition, strategic framing | Research skill workflows |
-| `GeminiResearcher` | Alex Rivera — multi-perspective research via `GeminiSearch.ts` (REST + Search grounding; the `gemini` CLI cannot auth non-interactively here); 3–10 angles, stress-tested conclusions. Research lane only (trusted-vendor rule keeps reasoning/audit on Anthropic + OpenAI) | Research skill workflows |
-| `PerplexityResearcher` | Ava Chen — investigative research via `LIFEOS/TOOLS/PerplexitySearch.ts`; source credibility, evidence trail | Research skill workflows |
-| `CodexResearcher` | Remy — technical/code research via `codex exec`, read-only sandbox + `tools.web_search=true` (model from `CROSS_VENDOR` in models.ts) | Routed by the technical signal in Research/SourceRoutingProtocol.md, or named |
+| `ClaudeResearcher` | Ava Sterling — academic/scholarly research via Claude WebSearch; query decomposition, strategic framing | Research skill workflows, or named |
+| `GeminiResearcher` | Alex Rivera — multi-perspective research via `GeminiSearch.ts` (REST + Search grounding; the `gemini` CLI cannot auth non-interactively here); 3–10 angles, stress-tested conclusions. Prompts go to Google's Gemini API | Research skill workflows, or named |
+| `PerplexityResearcher` | Ava Chen — investigative research via `LIFEOS/TOOLS/PerplexitySearch.ts`; source credibility, evidence trail. Queries go to Perplexity's API | Research skill workflows, or named |
+| `CodexResearcher` | Remy — technical/code research via `codex exec`, read-only sandbox by default + `tools.web_search=true` (model from `CROSS_VENDOR` in models.ts). Prompts go to OpenAI | Routed by the technical signal in Research/SourceRoutingProtocol.md, or named |
+| `Gemini` | Wren — Google's top Gemini reasoning model via `GeminiSearch.ts --pro`, Search grounding on. Prompts go to Google's Gemini API | A third vendor's opinion, vendor panels, grounded answers, or named |
+| `Grok` | Jax — xAI's latest Grok model via `GrokQuery.ts`. Prompts go to xAI (or OpenRouter as broker); xAI has had a context-recording incident | X/current-culture questions, a fourth vendor's read, or named |
 
 **The built-in types above do NOT have unique voices. The file-backed agents (`agents/*.md`) do** — persona + voice settings live in their frontmatter.
 
@@ -139,9 +143,9 @@ Custom agents are composed on the fly by writing an **inline brief** into the pr
 
 ## Model Selection
 
-**The default is inheritance — omit `model` and the dispatch runs the session model.** The old rule ("always specify a model on every dispatch") was RETIRED 2026-07-26: naming a model is the thing that goes stale, and inheritance already produces the intended carrier. Set `model` only when the work genuinely belongs on a different rung than the session.
+**The default is inheritance — omit `model` and the dispatch runs the session model.** The old rule ("always specify a model on every dispatch") was RETIRED 2026-07-26: naming a model is the thing that goes stale, and inheritance already produces the intended carrier. Set `model` (and `effort`) whenever the principal asks, or when the work fits a different model than the session.
 
-When you do set it, pass a **tier ALIAS**, never a pinned ID — the harness resolves an alias to the latest model in that tier, which is the system's auto-update mechanism. The rung→tier binding lives in `LIFEOS/TOOLS/models.ts` (`EFFORT_MODEL`); the role-based rubric for *which* rung a class of work earns lives in one place, `OPERATIONAL_RULES § Model selection`. Never restate either here.
+When you do set it, pass a **tier ALIAS**, never a pinned ID — the harness resolves an alias to the latest model in that tier, which is the system's auto-update mechanism. The rung→tier binding lives in `LIFEOS/TOOLS/models.ts` (`EFFORT_MODEL`); the principal's standing preferences live in one place, `OPERATIONAL_RULES § Model selection`. Never restate either here.
 
 ```typescript
 // Default — inherits the session model. This is correct almost always.
@@ -151,7 +155,7 @@ Agent({ subagent_type: "general-purpose", prompt: agentPrompt })
 Agent({ subagent_type: "general-purpose", prompt: agentPrompt, model: "haiku" })
 ```
 
-An agent file may also pin its own rung in frontmatter (`model: fable` in `Max.md`), which the dispatch inherits unless overridden. `hooks/AgentInvocation.hook.ts` observes and logs the resolved model for every dispatch; the status line lights the rung that actually ran.
+An agent file may also pin its own rung in frontmatter (`model: opus` and `effort: max` in `Max.md`), which the dispatch inherits unless overridden. `hooks/AgentInvocation.hook.ts` observes and logs the resolved model for every dispatch; the status line lights the rung that actually ran.
 
 ---
 
@@ -247,7 +251,7 @@ await client.beta.sessions.events.send(session.id, {
 
 ## Agent System Preference Order
 
-When the Algorithm needs to delegate work, use this priority:
+When the Algorithm delegates and the principal hasn't named an agent, this is the default priority:
 
 | Priority | System | Trigger | Key Trait |
 |----------|--------|---------|-----------|
@@ -258,9 +262,9 @@ When the Algorithm needs to delegate work, use this priority:
 
 ---
 
-## Agent Watchdog (Background Agent Monitoring)
+## Agent guard (counting only)
 
-Background agents can hang or go silent with no visibility. The Pulse agent-guard hook automatically injects a Monitor watchdog reminder when `run_in_background: true` agents are spawned. The watchdog (`Tools/AgentWatchdog.ts`) monitors `tool-activity.jsonl` for silence — if no tool calls for 90 seconds while agents are active, it alerts via the Monitor tool's stdout notification mechanism. One persistent watchdog covers all background agents per session.
+The Pulse `agent-guard` route (`PULSE/modules/hooks.ts`) counts agent spawns for the Pulse health view and returns nothing to the session. Since 2026-10-24 it no longer warns about foreground agents or asks for a watchdog Monitor: foreground or background is the principal's call. `hooks/AgentInvocation.hook.ts` keeps logging every dispatch to `subagent-events.jsonl`.
 
 ---
 
@@ -305,4 +309,4 @@ The diagram is the routing table collapsed to the one question that matters at e
 
 ---
 
-*Last updated: 2026-07-07*
+*Last updated: 2026-10-24*

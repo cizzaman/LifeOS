@@ -1,0 +1,40 @@
+{
+  "transport": "telegram",
+  "allowedSenders": [
+    "123456789",
+    "+4790000000"
+  ],
+  "guardScope": "strict",
+  "whisper": {
+    "backend": "auto",
+    "model": "NbAiLab/nb-whisper-medium",
+    "language": "auto",
+    "device": "auto"
+  },
+  "claude": {
+    "binary": "claude",
+    "timeoutMs": 1800000,
+    "maxTurns": 40,
+    "progressFirstMs": 120000,
+    "progressIntervalMs": 600000,
+    "maxProgressUpdates": 3
+  },
+  "telegram": {
+    "botTokenFile": "~/.claude/LIFEOS/USER/RELAY/secrets/telegram-bot-token",
+    "allowedChatIds": [
+      "123456789"
+    ],
+    "pollTimeoutSeconds": 25
+  },
+  "worker": {
+    "url": "https://lifeos-relay-worker.your-subdomain.workers.dev",
+    "pollIntervalMs": 3000,
+    "tokenFile": "~/.claude/LIFEOS/USER/RELAY/secrets/worker-token",
+    "linqApiKeyFile": "~/.claude/LIFEOS/USER/RELAY/secrets/linq-api-key",
+    "linqFromNumber": "+15550000000"
+  },
+  "voiceReply": {
+    "enabled": false,
+    "maxSentences": 2
+  }
+}

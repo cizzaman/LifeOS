@@ -7,29 +7,18 @@ for (const __k of ["LIFEOS_DIR", "LIFEOS_CONFIG_DIR", "PROJECTS_DIR"]) {
 }
 
 /**
- * @version 1.0.3
+ * @version 2.0.0
  * TRIGGER: UserPromptSubmit
- * ModelRungGuard — detect a session running BELOW the pinned model rung.
+ * ModelRungGuard — log which model rung a session runs against the settings.json pin.
  *
- * WHY ({{PRINCIPAL_NAME}}): `settings.json` pins
- * `"model"` to the top-rung alias so every session starts on MAX. On 2026-07-31
- * a session ran a rung below the pin for its entire length. Nothing noticed:
- * not a hook, not a gate, not `/ic`. A full subsystem analysis and a first
- * design shipped on the wrong rung, and the only detection in the end was
- * {{PRINCIPAL_NAME}} getting angry twice.
+ * LOG ONLY since 2026-10-24: which model and effort a session runs is the
+ * principal's call, so this hook never injects a warning or tells the model to
+ * dispatch elsewhere. It appends on-pin/off-pin records to
+ * MEMORY/OBSERVABILITY/model-rung.jsonl and prints nothing.
  *
- * The pin and the live model are both deterministic facts sitting in plain
- * files. Comparing them is three lines of code, so the gap was never technical.
- *
- * What it does NOT do: change the model. A hook cannot set the main loop's
- * carrier — only `/model` and launch flags can. So this reports the gap and
- * names the sanctioned move (OPERATIONAL_RULES § Model selection: MAX-class
- * work reaches MAX via a tier-alias dispatch, fired immediately, never by
- * asking {{PRINCIPAL_NAME}} to flip a dial).
- *
- * NOT scaffolding (BPE): every field is a measured property of an artifact
- * (the pin in settings.json, the model on the last assistant message). It
- * states a fact and the one rule that applies, never how to think.
+ * What it does NOT do: change the model, or tell the session what to do about
+ * the gap. Every field is a measured property of an artifact (the pin in
+ * settings.json, the model on the last assistant message).
  *
  * Performance: hot-path hook. Reads a tail of the transcript, no LLM calls.
  * Failure mode: any error logs to stderr and exits 0, never blocking prompts.
@@ -160,12 +149,6 @@ function log(event: Record<string, unknown>): void {
   } catch { /* observability is never worth failing a prompt over */ }
 }
 
-function emit(line: string): void {
-  console.log(JSON.stringify({
-    hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: line },
-  }));
-}
-
 async function main(): Promise<void> {
   try {
     const input = parseHookInput(await readStdinWithTimeout());
@@ -176,19 +159,6 @@ async function main(): Promise<void> {
 
     if (gap > 0) {
       log({ event: "off-pin", pin, live, model, gap });
-      // Name-free by construction: the release sanitizer rewrites the principal's
-      // name to a raw PRINCIPAL_NAME-style template token, which then showed up
-      // verbatim in this user-visible warning (public issue #1724,
-      // @waveman2020-sudo; literal kept out of this comment per the
-      // self-referential-redaction rule — the Doctor placeholder probe scans
-      // this file).
-      emit(
-        `⚠️ MODEL RUNG: this session is running '${model}' (${live}), ${gap} rung below the ` +
-          `'${pin}' pin in settings.json. Per OPERATIONAL_RULES § Model selection, MAX-class work ` +
-          `(judgment, design, architecture, scoping, synthesis, meta work on LifeOS) does NOT run here: ` +
-          `dispatch it now with the '${pin}' tier alias. Do not ask which rung to use, and do not ask ` +
-          `the principal to change /model.`,
-      );
     } else {
       log({ event: "on-pin", pin, live, model });
     }

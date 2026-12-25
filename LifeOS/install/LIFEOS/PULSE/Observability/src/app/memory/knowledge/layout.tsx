@@ -35,7 +35,7 @@ export default function KnowledgeLayout({ children }: { children: React.ReactNod
   const memoryTree = data?.tree ? filterMemoryTree(data.tree) : [];
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] max-md:flex-col max-md:h-auto">
+    <div className="flex h-[calc(100vh-120px)] min-h-[540px] border border-[color:var(--border)] rounded-[10px] overflow-hidden max-md:flex-col max-md:h-auto max-md:min-h-0">
       <WikiSidebar tree={memoryTree} onSearchClick={() => openPalette("wiki")} className="max-md:w-full max-md:h-auto max-md:border-r-0 max-md:border-b" />
       <div className="flex-1 min-w-0 overflow-hidden max-md:overflow-visible">{children}</div>
     </div>

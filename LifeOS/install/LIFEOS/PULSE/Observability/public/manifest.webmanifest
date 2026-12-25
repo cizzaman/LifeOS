@@ -1,0 +1,34 @@
+{
+  "name": "LifeOS Pulse",
+  "short_name": "Pulse",
+  "description": "Local-first LifeOS observability, search, documentation, and operations dashboard.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f0f5ec",
+  "theme_color": "#f0f5ec",
+  "icons": [
+    {
+      "src": "/pulse-icon-light.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/pulse-icon-light.png",
+      "sizes": "64x64",
+      "type": "image/png"
+    },
+    {
+      "src": "/pulse-touch-light.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/lifeos-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

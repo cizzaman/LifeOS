@@ -27,9 +27,13 @@ import {
   TabBar,
   Pill,
   Marker,
+  ColumnTip,
+  PipelineDiagram,
   dimStyle,
   type Dim,
   type TabSpec,
+  type TechDetailSection,
+  type PipelineStage,
 } from "@/components/ui/chrome";
 
 /**
@@ -219,18 +223,39 @@ function LifecycleTrack({ status, score }: { status: string; score: number | nul
   );
 }
 
+const SYNAPSE_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Capture contract",
+    body: "Every input — browser hotkey, X bookmarks, harvest, voice, feeds, Surface, and CLI — submits into a single capture payload before any AI judgment runs.",
+  },
+  {
+    heading: "Amber ledger (D1)",
+    body: "Captures are written ahead to the append-only Cloudflare D1 amber-ledger worker before grading, so raw inputs are never lost even when routing bars change.",
+    mono: "GET /stats · GET /captures (bearer-authed server-side)",
+  },
+  {
+    heading: "Grading & routing rules",
+    body: "Items are scored 0–10 against TELOS priorities. High-scoring items fan out automatically every 30 minutes to Knowledge notes, Work issues, blog seeds, feed sources, or the newsletter sheet.",
+    mono: "com.lifeos.amberroute (30m) · manual: amber route",
+  },
+  {
+    heading: "Pulse data composition",
+    body: "Composed server-side by /api/synapse (60s cache) from the ledger worker, MEMORY/KNOWLEDGE frontmatter scans (created, source_amber_id), Cloudflare SEEN_BOOKMARKS KV, and local _X state.",
+  },
+];
+
 // The five-stage loop, rendered as a horizontal flow with live counts.
 function FlowStage({ name, desc, count }: { name: string; desc: string; count?: string }) {
   return (
     <div className="flex-1 min-w-[150px] rounded-[10px] border border-line-3 p-3">
       <div className="label-caps text-ink-1">{name}</div>
-      <div className="text-[11px] text-ink-3 mt-1 leading-snug">{desc}</div>
+      <div className="text-[12px] text-ink-3 mt-1 leading-snug">{desc}</div>
       {count && <div className="mono text-lg text-ink-1 mt-1.5">{count}</div>}
     </div>
   );
 }
 
-const chipClass = "mono text-[10px] uppercase tracking-[0.1em] px-2.5 py-1 rounded-full transition-colors";
+const chipClass = "mono text-[12px] uppercase tracking-[0.08em] px-2.5 py-1 rounded-full transition-colors";
 
 export default function SynapsePage() {
   const [data, setData] = useState<SynapseData | null>(null);
@@ -363,18 +388,66 @@ export default function SynapsePage() {
     return true;
   });
 
+  const pipelineStages = useMemo<PipelineStage[]>(() => {
+    const liveInputs = data?.inputs.filter((i) => i.status === "live").length;
+    const waiting = L?.captured ?? 0;
+    return [
+      {
+        id: "capture",
+        label: "Capture",
+        count: liveInputs,
+        status: liveInputs ? "ok" : "idle",
+        tip: "Notes, links, bookmarks, and voice thoughts enter through one shared capture contract.",
+      },
+      {
+        id: "ledger",
+        label: "Ledger",
+        count: L?.total,
+        status: L ? "ok" : "idle",
+        tip: "Every capture is stored permanently in the append-only amber ledger before any grading.",
+      },
+      {
+        id: "grade",
+        label: "Grade",
+        count: L ? waiting : undefined,
+        status: waiting > 0 ? "active" : L ? "ok" : "idle",
+        tip: "Each waiting capture is scored 0–10 against your TELOS priorities to decide if it warrants action.",
+      },
+      {
+        id: "route",
+        label: "Route",
+        count: L?.routed,
+        status: L ? "ok" : "idle",
+        tip: "Captures clearing the bar automatically fan out to Knowledge notes, Work issues, blog seeds, or sheets.",
+      },
+      {
+        id: "resurface",
+        label: "Resurface",
+        count: K?.amber_promoted,
+        status: K ? "ok" : "idle",
+        tip: "Promoted notes and preserved captures stay searchable and resurface across Knowledge and Pulse.",
+      },
+    ];
+  }, [data, L, K]);
+
   return (
     <PageShell className="max-w-[1200px]">
       {/* ── Header ── */}
       <PageHeader
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            Synapse
-            <Pill>input router</Pill>
-          </span>
-        }
-        subtitle="One contract in, the right home out — capture → amber ledger → grade → route → resurface."
+        art="synapse"
+        title="Synapse"
+        subtitle="Capture notes and signals once, then route them to the right home."
+        help="Incoming bookmarks, notes, and signals are saved permanently first, scored against your goals, and routed to Knowledge, Work, or your feeds."
+        techTitle="Synapse — Input Router & Amber Ledger"
+        techEyebrow="Routing Architecture"
+        techSections={SYNAPSE_TECH_SECTIONS}
+        actions={<Pill>input router</Pill>}
       />
+
+      {/* ── Five-stage visual pipeline ── */}
+      <Panel className="py-3.5 px-4">
+        <PipelineDiagram stages={pipelineStages} />
+      </Panel>
 
       {/* ── Tab bar ── */}
       <TabBar
@@ -382,7 +455,7 @@ export default function SynapsePage() {
         active={tab}
         onChange={switchTab}
         right={
-          <div className="flex items-center gap-2 mono text-[10px] text-ink-3">
+          <div className="flex items-center gap-2 mono text-[12px] text-ink-3">
             <Marker dim={error ? "err" : "ok"} />
             <span className="whitespace-nowrap">
               {error ? "offline" : fetchedAt ? `updated ${ago(new Date(fetchedAt).toISOString())} · auto 60s` : "loading…"}
@@ -483,7 +556,7 @@ export default function SynapsePage() {
                           it.title
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-ink-3 mt-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-ink-3 mt-0.5 min-w-0">
                         <span className="mono">{it.origin}</span>
                         {it.contentKind && it.contentKind !== "other" && (
                           <><span className="opacity-50">·</span><span>{it.contentKind}</span></>
@@ -508,7 +581,7 @@ export default function SynapsePage() {
                     {it.note && (
                       <a
                         href={wikiPageUrl(encodeURIComponent(it.note.category), encodeURIComponent(it.note.slug))}
-                        className="shrink-0 hidden sm:flex items-center mono text-[10px] uppercase tracking-[0.1em] px-2 py-0.5 rounded-full border border-line-2 text-ink-2 transition-colors hover:text-ink-1 hover:border-[color:var(--accent-blue)]"
+                        className="shrink-0 hidden sm:flex items-center mono text-[12px] uppercase tracking-[0.08em] px-2 py-0.5 rounded-full border border-line-2 text-ink-2 transition-colors hover:text-ink-1 hover:border-[color:var(--accent-blue)]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         note
@@ -517,7 +590,7 @@ export default function SynapsePage() {
 
                     {/* score */}
                     {it.score !== null && (
-                      <Pill dim={scoreDim(it.score)} className="shrink-0 text-[11px] text-ink-1" title={`graded ${it.score}/10 against TELOS`}>
+                      <Pill dim={scoreDim(it.score)} className="shrink-0 text-ink-1" title={`graded ${it.score}/10 against TELOS`}>
                         {it.score}
                       </Pill>
                     )}
@@ -531,7 +604,7 @@ export default function SynapsePage() {
                       </Pill>
                     )}
 
-                    <span className="shrink-0 whitespace-nowrap mono text-[11px] text-ink-3 w-14 text-right">{ago(it.ts)}</span>
+                    <span className="shrink-0 whitespace-nowrap mono text-[12px] text-ink-3 w-16 text-right">{ago(it.ts)}</span>
                     {expandable && (
                       <ChevronRight strokeWidth={1.5} className={isOpen ? "w-3.5 h-3.5 shrink-0 text-ink-3 rotate-90 transition-transform" : "w-3.5 h-3.5 shrink-0 text-ink-3 transition-transform"} />
                     )}
@@ -566,7 +639,7 @@ export default function SynapsePage() {
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-ink-3">
-                        <span className="mono text-[11px] break-all">{it.id}</span>
+                        <span className="mono text-[12px] break-all">{it.id}</span>
                         {it.href && (
                           <a href={it.href} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-ink-1" onClick={(e) => e.stopPropagation()}>
                             <ExternalLink className="w-3 h-3" strokeWidth={1.5} /> open source
@@ -613,26 +686,31 @@ export default function SynapsePage() {
               label="Preserved"
               value={nf(L?.total ?? null)}
               sub="append-only D1 ledger rows"
+              tip="Total rows written to the permanent amber ledger before any grading or filtering."
             />
             <StatTile
               label="Routed / waiting"
               value={`${nf(L?.routed ?? 0)} / ${nf(L?.captured ?? 0)}`}
               sub="routed to a home / caught, not yet routed"
+              tip="Captures already delivered to a destination versus items queued for the next 30-minute routing cycle."
             />
             <StatTile
               label="Knowledge notes"
               value={nf(K?.last7d ?? null)}
               sub={`created in 7d, whole archive · ${nf(K?.last30d ?? null)} in 30d · via Synapse: ${nf(K?.amber_promoted ?? null)}`}
+              tip="Curated markdown notes created across the entire Knowledge Archive in the last 7 days, including notes promoted by Synapse."
             />
             <StatTile
               label="To spreadsheet"
               value={nf((B?.cloud_parsed ?? 0) + (L?.by_source?.["surface"] ?? 0))}
               sub="observed 90d: bookmark cron + Surface saves (hotkey path un-instrumented)"
+              tip="Items appended to the newsletter capture sheet over the last 90 days across instrumented sources."
             />
             <StatTile
               label="X bookmarks"
               value={nf(B?.cloud_parsed ?? null)}
               sub={`cloud cron, last 90d · ${nf(B?.local_seen ?? 0)} via local tb · ${nf(B?.issues_created ?? 0)} became issues`}
+              tip="Bookmarks parsed by the cloud cron in the last 90 days, plus local tb sweep items converted into work issues."
             />
           </div>
 
@@ -648,10 +726,18 @@ export default function SynapsePage() {
               <table className="w-full text-sm min-w-[480px]">
                 <thead>
                   <tr className="label-caps text-left border-b border-line-2">
-                    <th className="px-4 py-2.5 font-normal">Note type</th>
-                    <th className="px-4 py-2.5 font-normal text-right">7 days</th>
-                    <th className="px-4 py-2.5 font-normal text-right">30 days</th>
-                    <th className="px-4 py-2.5 font-normal text-right">All time</th>
+                    <th className="px-4 py-2.5 font-normal">
+                      <ColumnTip label="Note type" tip="Knowledge Archive category (such as ideas, research, people, or companies)." />
+                    </th>
+                    <th className="px-4 py-2.5 font-normal text-right">
+                      <ColumnTip label="7 days" align="right" tip="Notes in this category created during the last 7 days." />
+                    </th>
+                    <th className="px-4 py-2.5 font-normal text-right">
+                      <ColumnTip label="30 days" align="right" tip="Notes in this category created during the last 30 days." />
+                    </th>
+                    <th className="px-4 py-2.5 font-normal text-right">
+                      <ColumnTip label="All time" align="right" tip="Total markdown notes currently stored in this category." />
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-1">
@@ -697,7 +783,7 @@ export default function SynapsePage() {
                       <span className="text-ink-2">{p.name}</span>
                       <span className="text-ink-1 mono shrink-0">{nf(p.count)}</span>
                     </div>
-                    <div className="text-[11px] text-ink-3 mt-1 leading-snug">{p.note}</div>
+                    <div className="text-[12px] text-ink-3 mt-1 leading-snug">{p.note}</div>
                   </div>
                 ))}
               </Panel>
@@ -769,11 +855,21 @@ export default function SynapsePage() {
                 <thead>
                   <tr className="label-caps text-left border-b border-line-2">
                     <th className="px-4 py-2.5 font-normal">#</th>
-                    <th className="px-4 py-2.5 font-normal">Input</th>
-                    <th className="px-4 py-2.5 font-normal">Trigger</th>
-                    <th className="px-4 py-2.5 font-normal">Component</th>
-                    <th className="px-4 py-2.5 font-normal text-right">Ledger rows</th>
-                    <th className="px-4 py-2.5 font-normal text-right">Status</th>
+                    <th className="px-4 py-2.5 font-normal">
+                      <ColumnTip label="Input" tip="Capture channel feeding items into Synapse." />
+                    </th>
+                    <th className="px-4 py-2.5 font-normal">
+                      <ColumnTip label="Trigger" tip="How an item enters this capture path (manual hotkey, cron schedule, or CLI)." />
+                    </th>
+                    <th className="px-4 py-2.5 font-normal">
+                      <ColumnTip label="Component" tip="Worker, script, or tool responsible for ingesting items from this input." />
+                    </th>
+                    <th className="px-4 py-2.5 font-normal text-right">
+                      <ColumnTip label="Ledger rows" align="right" tip="Count of amber ledger captures tagged with this input source." />
+                    </th>
+                    <th className="px-4 py-2.5 font-normal text-right">
+                      <ColumnTip label="Status" align="right" tip="Whether this input is live today or planned on the roadmap." />
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line-1">
@@ -818,7 +914,7 @@ export default function SynapsePage() {
       )}
 
       {data && (
-        <div className="mono text-[10px] text-ink-3">
+        <div className="mono text-[12px] text-ink-3">
           <span>
             generated {ago(data.generated_at)} · 60s cache
             {data.errors ? ` · degraded probes: ${Object.keys(data.errors).join(", ")}` : ""}

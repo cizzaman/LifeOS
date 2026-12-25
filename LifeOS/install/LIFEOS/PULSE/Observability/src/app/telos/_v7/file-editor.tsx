@@ -5,7 +5,7 @@
 // PUTs /api/telos/file on save, calls onSaved() + onClose().
 
 import { useCallback, useEffect, useState } from "react";
-import { Marker } from "@/components/ui/chrome";
+import { ConfirmDialog, Marker } from "@/components/ui/chrome";
 import { Icons } from "./icons";
 
 export interface FileEditorProps {
@@ -36,10 +36,14 @@ export function FileEditor({ open, filename, onClose, onSaved }: FileEditorProps
   const [saving, setSaving] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState<boolean>(false);
   const dirty = content !== original;
 
   const closeWithConfirm = useCallback(() => {
-    if (dirty && !window.confirm("Discard unsaved changes?")) return;
+    if (dirty) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
     onClose();
   }, [dirty, onClose]);
 
@@ -73,6 +77,7 @@ export function FileEditor({ open, filename, onClose, onSaved }: FileEditorProps
       setError(null);
       setStatus(null);
       setLoading(false);
+      setConfirmDiscardOpen(false);
       return;
     }
 
@@ -107,6 +112,7 @@ export function FileEditor({ open, filename, onClose, onSaved }: FileEditorProps
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent): void => {
+      if (confirmDiscardOpen) return;
       if (event.key === "Escape") {
         event.preventDefault();
         closeWithConfirm();
@@ -119,37 +125,63 @@ export function FileEditor({ open, filename, onClose, onSaved }: FileEditorProps
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [closeWithConfirm, open, save]);
+  }, [closeWithConfirm, confirmDiscardOpen, open, save]);
 
   if (!open || !filename) return null;
 
   return (
-    <div className="telos-editor-backdrop" onClick={closeWithConfirm}>
-      <div className="telos-editor" onClick={(event) => event.stopPropagation()}>
-        <header className="telos-editor-head">
-          <div className="telos-editor-name">{filename}</div>
-          <button type="button" className="modal-x" onClick={closeWithConfirm} aria-label="Close editor">
-            <Icons.X size={16} />
-          </button>
-        </header>
-        <textarea
-          className="telos-editor-text"
-          value={content}
-          onChange={(event) => setContent(event.target.value)}
-          disabled={loading || saving}
-          spellCheck={false}
-        />
-        <footer className="telos-editor-foot">
-          <div className="telos-editor-status">
-            {error && <Marker dim="err" />}
-            {error ?? status ?? (loading ? "Loading..." : dirty ? "Unsaved changes" : "Ready")}
-          </div>
-          <button type="button" className="telos-btn" onClick={closeWithConfirm} disabled={saving}>Cancel</button>
-          <button type="button" className="telos-btn" onClick={() => void save()} disabled={loading || saving || !dirty}>
-            {saving ? "Saving..." : "Save"}
-          </button>
-        </footer>
+    <>
+      <div className="telos-editor-backdrop" onClick={closeWithConfirm}>
+        <div
+          className="telos-editor"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Edit ${filename}`}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <header className="telos-editor-head">
+            <div className="telos-editor-name">{filename}</div>
+            <button type="button" className="modal-x" onClick={closeWithConfirm} aria-label="Close editor">
+              <Icons.X size={16} />
+            </button>
+          </header>
+          <textarea
+            className="telos-editor-text"
+            value={content}
+            onChange={(event) => setContent(event.target.value)}
+            disabled={loading || saving}
+            spellCheck={false}
+          />
+          <footer className="telos-editor-foot">
+            <div className="telos-editor-status">
+              {error && <Marker dim="err" />}
+              {error ?? status ?? (loading ? "Loading..." : dirty ? "Unsaved changes" : "Ready")}
+            </div>
+            <button type="button" className="telos-btn" onClick={closeWithConfirm} disabled={saving}>Cancel</button>
+            <button type="button" className="telos-btn" onClick={() => void save()} disabled={loading || saving || !dirty}>
+              {saving ? "Saving..." : "Save"}
+            </button>
+          </footer>
+        </div>
       </div>
-    </div>
+
+      <ConfirmDialog
+        open={confirmDiscardOpen}
+        title="Discard unsaved changes?"
+        description={
+          <>
+            You have unsaved edits in <span className="mono">{filename}</span>. Closing now will discard them.
+          </>
+        }
+        confirmLabel="Discard"
+        cancelLabel="Keep editing"
+        destructive
+        onConfirm={() => {
+          setConfirmDiscardOpen(false);
+          onClose();
+        }}
+        onCancel={() => setConfirmDiscardOpen(false)}
+      />
+    </>
   );
 }

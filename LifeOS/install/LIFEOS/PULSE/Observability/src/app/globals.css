@@ -1,4 +1,5 @@
-/* ── Pulse type: Outfit for display, Albert Sans for text, Fira Code for labels.
+/* Pulse type: Outfit for display and big figures, Albert Sans for body and panel titles,
+ * Fira Code for labels, menus, table headers, badges, tabs, filters, and tooltips.
  * All three are SIL OFL and ship in /fonts. */
 
 @font-face { font-family: 'Albert Sans'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('/fonts/albert-sans-latin-wght-normal.woff2') format('woff2-variations'); }
@@ -11,53 +12,177 @@
 @tailwind utilities;
 
 @layer base {
-  /* ══════════════════════════════════════════════════════════════
-     PULSE DESIGN TOKENS — the one palette (telos-v7 navy canon).
-     Every page and component consumes these; no page defines its own.
-     Raw tokens are hex; the shadcn/Tailwind vars below them are the
-     same colors as HSL triplets so bg-card/border-border/etc. resolve
-     to this palette everywhere. Chrome primitives live in
-     src/components/ui/chrome.tsx (PageShell/PageHeader/Panel/…).
-     ══════════════════════════════════════════════════════════════ */
-  :root, .dark {
-    /* Type */
+  /* ============================================================================
+     1. LIGHT GREEN (Lys grønn) — default on :root
+     ============================================================================ */
+  :root,
+  html[data-theme="light-green"] {
+    color-scheme: light;
+
+    /* Type scale (minimum 12px product text on screen; weights 400 and 500 only) */
     --font-display: 'Outfit', 'Albert Sans', system-ui, sans-serif;
     --font-sans: 'Albert Sans', system-ui, sans-serif;
     --font-mono: 'Fira Code', ui-monospace, monospace;
-    --type-base: clamp(11px, calc(11px + (100vw - 390px) / 525), 13px);
-    --type-figure: calc(var(--type-base) + 7px);
-    /* Ground + surfaces */
-    --ground: #0a0a0a;        /* page background */
-    --surface-1: #111111;     /* modals, popovers, toolbars */
-    --surface-2: #0a0a0a;     /* the card: the ground itself, drawn by its hairline */
-    --surface-3: #141414;     /* hover / pressed */
-    --panel: transparent;     /* Panel fill: the ground shows through in dark, cream paper in light */
-    --scrim: rgba(0, 0, 0, 0.6);
-    /* Lines */
-    --line-1: #1f1f1f;        /* subtle hairline */
-    --line-2: #262626;        /* card border */
-    --line-3: #3a3a3a;        /* panel border, figure lines (the vision line) */
+    --fs-title: clamp(24px, 3vw, 32px);
+    --fs-figure: clamp(24px, 2.2vw, 30px);
+    --fs-panel-title: 15px;
+    --fs-body: 14px;
+    --fs-table: 13px;
+    --fs-label: clamp(12px, calc(12px + (100vw - 1440px) / 480), 14px);
+    --type-base: 14px;
+    --type-figure: var(--fs-figure);
+    --cycle: 10s;
+    --radius: 10px;
+
+    /* Core surface & ink tokens */
+    --bg: #f0f5ec;
+    --surface: #f0f5ec;
+    --side-bg: #f0f5ec;
+    --ground: #f0f5ec;
+    --card: #f0f5ec;
+    --surface-subtle: #e9f0e4;
+    --surface-1: #e9f0e4;
+    --surface-2: #f0f5ec;
+    --card-hover: #e9f0e4;
+    --surface-3: #e3ede0;
+    --panel: var(--bg);
+    --scrim: rgba(19, 29, 22, 0.36);
+
+    /* Borders */
+    --line-1: #dbe3d8;
+    --border: #cad1c8;
+    --line-2: #cad1c8;
+    --border-strong: #b5bcb3;
+    --line-3: #b5bcb3;
+
     /* Ink */
-    --ink-1: #f0e8d8;         /* primary text */
-    --ink-2: #98a8b3;         /* muted text */
-    --ink-3: #6b7d89;         /* faint labels */
-    /* Accent — one teal, used sparingly */
-    --accent-blue: #3fb2c9;
-    --accent-soft: #a8e2ee;
-    --primary-soft: rgba(63, 178, 201, 0.12);
+    --ink: #1e2b22;
+    --ink-1: #1e2b22;
+    --ink-2: #4d5a50;
+    --muted: #4d5a50;
+    --muted-2: #5d6a60;
+    --ink-3: #5d6a60;
+
+    /* Primary & accent */
+    --primary: #0e768e;
+    --accent-blue: #0e768e;
+    --neon-blue: #0e768e;
+    --primary-hover: #0b5f73;
+    --accent-soft: #0b5f73;
+    --primary-soft: rgba(14, 118, 142, 0.10);
+    --primary-rgb: 14, 118, 142;
+    --on-primary: #ffffff;
+    --focus-ring: rgba(14, 118, 142, 0.35);
+    --accent: #e0a94f;
+
     /* Status */
-    --ok: #22c55e;
-    --warn: #f5c451;
-    --err: #f87171;
-    /* Life dimensions — 7px keys, left category rules, progress and chart marks only. */
-    --health: #22c55e;
-    --money: #f5c451;
-    --freedom: #a8e2ee;
-    --creative: #f97316;
-    --relationships: #a78bfa;
-    --rhythms: #3fb2c9;
-    /* Extra data hues for categorical series (graph node types, agent lanes) */
-    --data-teal: #5cc4d8;
+    --ok: #1f6e33;
+    --green: #1f6e33;
+    --warn: #a8620a;
+    --amber: #a8620a;
+    --err: #b42318;
+    --red: #b42318;
+
+    /* Life dimensions (data marks only) */
+    --health: #1f6e33;
+    --money: #a8620a;
+    --freedom: #0e768e;
+    --creative: #a8620a;
+    --relationships: #6d28d9;
+    --rhythms: #0e768e;
+
+    /* Categorical series & validated viz palette (light — shared across all 4 light themes) */
+    --data-teal: #0e768e;
+    --data-amber: #a8620a;
+    --data-violet: #6d28d9;
+    --data-red: #b42318;
+    --data-green: #1f6e33;
+    --data-lime: #4d7c0f;
+    --data-pink: #a21caf;
+    --data-grey: #5d6a60;
+
+    --viz-1: #0e768e;
+    --viz-2: #2c6e91;
+    --viz-3: #a8620a;
+    --viz-4: #6d28d9;
+    --viz-5: #b42318;
+    --viz-6: #1f6e33;
+    --viz-7: #a21caf;
+    --viz-8: #5d6a60;
+    --viz-compare: #5d6a60;
+    --viz-good: #1f6e33;
+    --viz-bad: #b42318;
+
+    /* Chart & scale tokens (light polarity) */
+    --chart-grid:        color-mix(in srgb, var(--muted) 14%, transparent);
+    --chart-axis:        color-mix(in srgb, var(--muted) 24%, transparent);
+    --chart-pointer:     color-mix(in srgb, var(--muted) 40%, transparent);
+    --chart-tint-alpha:  0.10;
+    --chart-area-alpha:  0.05;
+    --chart-tint-strong: 0.32;
+    --chart-line-width:  1.5;
+    --chart-dash:        4 4;
+    --chart-mark-size:   7px;
+
+    /* Contrast ink inside heatmap cells */
+    --viz-cell-text-on-light: #1e2b22;
+    --viz-cell-text-on-dark:  #f7faf7;
+
+    /* Sequential 7-step heatmap scale (light) */
+    --viz-seq-1: #dcf0f4;
+    --viz-seq-2: #b8dfe8;
+    --viz-seq-3: #8cc8d8;
+    --viz-seq-4: #5daec4;
+    --viz-seq-5: #3293ad;
+    --viz-seq-6: #0b7f9f;
+    --viz-seq-7: #085f78;
+
+    /* Diverging change scale around zero (light) */
+    --viz-neg-1: #f3cfa3;
+    --viz-neg-2: #e7a55a;
+    --viz-neg-3: #d1780a;
+    --viz-pos-1: #b8dfe8;
+    --viz-pos-2: #5daec4;
+    --viz-pos-3: #0b7f9f;
+    --viz-mid:   #e3ebdc;
+
+    --shadow-md: 0 10px 28px rgba(19, 29, 22, 0.14);
+    --shadow-lg: 0 20px 48px rgba(19, 29, 22, 0.20);
+
+    /* Neutral ramp (50 reads as ink, 950 as ground) */
+    --n-50: #1e2b22; --n-100: #2b382f; --n-200: #3c4940; --n-300: #4d5a50; --n-400: #5d6a60; --n-500: #758278;
+    --n-600: #939f95; --n-700: #b5bcb3; --n-750: #b5bcb3; --n-800: #cad1c8; --n-900: #e9f0e4; --n-950: #f0f5ec;
+
+    /* Shadcn HSL companion variables */
+    --background: 93 33% 94%;
+    --foreground: 138 18% 14%;
+    --card-foreground: 138 18% 14%;
+    --popover: 95 27% 92%;
+    --popover-foreground: 138 18% 14%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 95 27% 92%;
+    --secondary-foreground: 138 18% 14%;
+    --muted-foreground: 134 8% 33%;
+    --accent-foreground: 138 18% 14%;
+    --destructive: 4 76% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --input: 107 10% 80%;
+    --ring: 191 82% 31%;
+    --chart-1: 191 82% 31%;
+    --chart-2: 201 54% 37%;
+    --chart-3: 33 89% 35%;
+    --chart-4: 263 70% 50%;
+    --chart-5: 4 76% 40%;
+  }
+
+  /* ============================================================================
+     2. DARK (Mørk) — also matches html.dark; dark viz/chart scales shared with paper
+     ============================================================================ */
+  html[data-theme="dark"],
+  html.dark,
+  html[data-theme="paper"] {
+    /* Categorical series & validated viz palette (dark — constant across dark and paper) */
+    --data-teal: #3fb2c9;
     --data-amber: #f5c451;
     --data-violet: #a78bfa;
     --data-red: #f87171;
@@ -65,123 +190,488 @@
     --data-lime: #a3e635;
     --data-pink: #e879f9;
     --data-grey: #98a8b3;
-    /* Neutral ramp behind the folded Tailwind greys: 50 reads as ink, 950 as ground */
-    --n-50: #f0e8d8; --n-100: #e4ddcf; --n-200: #d9d2c4; --n-300: #b8b5ac; --n-400: #98a8b3; --n-500: #6b7d89;
-    --n-600: #55636d; --n-700: #3a3a3a; --n-750: #4a4a4a; --n-800: #262626; --n-900: #161616; --n-950: #0a0a0a;
-    /* One clock for every figure */
-    --cycle: 10s;
-    /* Legacy alias kept while stragglers migrate */
-    --neon-blue: #3fb2c9;
 
-    /* shadcn vars — same palette as HSL triplets */
-    --background: 0 0% 4%;            /* #0a0a0a */
-    --foreground: 40 44% 89%;         /* #f0e8d8 */
-    --card: 0 0% 4%;                  /* #0a0a0a */
-    --card-foreground: 40 44% 89%;
-    --popover: 0 0% 7%;               /* #111111 */
-    --popover-foreground: 40 44% 89%;
-    --primary: 190 56% 52%;           /* #3fb2c9 */
-    --primary-foreground: 0 0% 4%;
-    --secondary: 0 0% 8%;             /* #141414 */
-    --secondary-foreground: 40 44% 89%;
-    --muted: 0 0% 8%;
-    --muted-foreground: 204 15% 65%;  /* #98a8b3 */
-    --accent: 0 0% 8%;
-    --accent-foreground: 40 44% 89%;
-    --destructive: 0 91% 71%;         /* #f87171 */
-    --destructive-foreground: 0 0% 4%;
-    --border: 0 0% 15%;               /* #262626 */
-    --input: 0 0% 15%;
-    --ring: 190 56% 52%;
-    --radius: 0.625rem;
-    --chart-1: 190 56% 52%;
-    --chart-2: 42 89% 64%;
-    --chart-3: 142 71% 45%;
-    --chart-4: 255 92% 76%;
-    --chart-5: 0 91% 71%;
+    --viz-1: #3fb2c9;
+    --viz-2: #5b9ef0;
+    --viz-3: #f5c451;
+    --viz-4: #a78bfa;
+    --viz-5: #f08a4b;
+    --viz-6: #2cc28b;
+    --viz-7: #e879f9;
+    --viz-8: #98a8b3;
+    --viz-compare: #98a8b3;
+    --viz-good: #22c55e;
+    --viz-bad: #f87171;
+
+    /* Chart & scale tokens (dark polarity) */
+    --chart-grid:        color-mix(in srgb, var(--muted) 18%, transparent);
+    --chart-axis:        color-mix(in srgb, var(--muted) 30%, transparent);
+    --chart-pointer:     color-mix(in srgb, var(--muted) 48%, transparent);
+    --chart-tint-alpha:  0.14;
+    --chart-area-alpha:  0.07;
+    --chart-tint-strong: 0.36;
+
+    /* Sequential 7-step heatmap scale (dark) */
+    --viz-seq-1: #123138;
+    --viz-seq-2: #164754;
+    --viz-seq-3: #1a5e6f;
+    --viz-seq-4: #1f778c;
+    --viz-seq-5: #2596ad;
+    --viz-seq-6: #5fb5c7;
+    --viz-seq-7: #9dd4df;
+
+    /* Diverging change scale around zero (dark) */
+    --viz-neg-1: #6b3a17;
+    --viz-neg-2: #a3581a;
+    --viz-neg-3: #cf711a;
+    --viz-pos-1: #164754;
+    --viz-pos-2: #1c6f83;
+    --viz-pos-3: #2596ad;
+    --viz-mid:   #2d2d2b;
   }
 
-  /* «Light yellow» — the Personal OS light theme: warm paper ground, cream panels and
-     modals, tan hairlines, near-black ink, one brown accent. Same rules as dark:
-     colour only in data. */
+  html[data-theme="dark"],
+  html.dark {
+    color-scheme: dark;
+
+    --bg: #111111;
+    --surface: #111111;
+    --side-bg: #111111;
+    --ground: #111111;
+    --card: #111111;
+    --surface-subtle: #161616;
+    --surface-1: #161616;
+    --surface-2: #111111;
+    --card-hover: #161616;
+    --surface-3: #1b1b1b;
+    --panel: var(--bg);
+    --scrim: rgba(0, 0, 0, 0.62);
+
+    --line-1: #242321;
+    --border: #393835;
+    --line-2: #393835;
+    --border-strong: #4f4d49;
+    --line-3: #4f4d49;
+
+    --ink: #f0e8d8;
+    --ink-1: #f0e8d8;
+    --ink-2: #98a8b3;
+    --muted: #98a8b3;
+    --muted-2: #758793;
+    --ink-3: #758793;
+
+    --primary: #3fb2c9;
+    --accent-blue: #3fb2c9;
+    --neon-blue: #3fb2c9;
+    --primary-hover: #5cc4d8;
+    --accent-soft: #a8e2ee;
+    --primary-soft: rgba(63, 178, 201, 0.13);
+    --primary-rgb: 63, 178, 201;
+    --on-primary: #06232a;
+    --focus-ring: rgba(63, 178, 201, 0.40);
+    --accent: #f5c451;
+
+    --ok: #22c55e;
+    --green: #22c55e;
+    --warn: #f5c451;
+    --amber: #f5c451;
+    --err: #f87171;
+    --red: #f87171;
+
+    --health: #22c55e;
+    --money: #f5c451;
+    --freedom: #a8e2ee;
+    --creative: #f08a4b;
+    --relationships: #a78bfa;
+    --rhythms: #3fb2c9;
+
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 22px 56px rgba(0, 0, 0, 0.65);
+
+    --n-50: #f0e8d8; --n-100: #e4ddcf; --n-200: #d9d2c4; --n-300: #b8b5ac; --n-400: #98a8b3; --n-500: #758793;
+    --n-600: #5c6a74; --n-700: #4f4d49; --n-750: #4f4d49; --n-800: #393835; --n-900: #161616; --n-950: #111111;
+
+    --background: 0 0% 7%;
+    --foreground: 40 44% 89%;
+    --card-foreground: 40 44% 89%;
+    --popover: 0 0% 9%;
+    --popover-foreground: 40 44% 89%;
+    --primary-foreground: 192 75% 9%;
+    --secondary: 0 0% 9%;
+    --secondary-foreground: 40 44% 89%;
+    --muted-foreground: 204 15% 65%;
+    --accent-foreground: 40 44% 89%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 0 0% 7%;
+    --input: 45 4% 22%;
+    --ring: 190 56% 52%;
+    --chart-1: 190 56% 52%;
+    --chart-2: 213 84% 65%;
+    --chart-3: 42 89% 64%;
+    --chart-4: 255 92% 76%;
+    --chart-5: 23 85% 62%;
+  }
+
+  /* ============================================================================
+     3. LIGHT YELLOW (Lys gul)
+     ============================================================================ */
   html[data-theme="light"] {
     color-scheme: light;
-    --ground: #faf9f5;
-    --surface-1: #fff7ed;
+
+    --bg: #fff7ed;
+    --surface: #fff7ed;
+    --side-bg: #fff7ed;
+    --ground: #fff7ed;
+    --card: #fff7ed;
+    --surface-subtle: #f8f0e6;
+    --surface-1: #f8f0e6;
     --surface-2: #fff7ed;
-    --surface-3: #f8ecdc;
-    --panel: var(--surface-2);
-    --scrim: rgba(41, 37, 36, 0.28);
-    --line-1: #efe4d6;
-    --line-2: #e7d8c8;
-    --line-3: #cfb797;
+    --card-hover: #f8f0e6;
+    --surface-3: #f2eae1;
+    --panel: var(--bg);
+    --scrim: rgba(41, 37, 36, 0.34);
+
+    --line-1: #eae2d9;
+    --border: #d8d1c9;
+    --line-2: #d8d1c9;
+    --border-strong: #c3bcb5;
+    --line-3: #c3bcb5;
+
+    --ink: #292524;
     --ink-1: #292524;
     --ink-2: #57534e;
+    --muted: #57534e;
+    --muted-2: #6b625b;
     --ink-3: #6b625b;
+
+    --primary: #9a5800;
     --accent-blue: #9a5800;
-    --accent-soft: #6b3c00;
-    --primary-soft: rgba(154, 88, 0, 0.12);
-    --ok: #15803d;
-    --warn: #c27b26;
-    --err: #991b1b;
-    --health: #15803d;
-    --money: #c27b26;
-    --freedom: #1f7f92;
-    --creative: #c2410c;
+    --neon-blue: #9a5800;
+    --primary-hover: #754200;
+    --accent-soft: #754200;
+    --primary-soft: rgba(154, 88, 0, 0.10);
+    --primary-rgb: 154, 88, 0;
+    --on-primary: #fff7ed;
+    --focus-ring: rgba(154, 88, 0, 0.35);
+    --accent: #efaf5d;
+
+    --ok: #1f6e33;
+    --green: #1f6e33;
+    --warn: #a8620a;
+    --amber: #a8620a;
+    --err: #b42318;
+    --red: #b42318;
+
+    --health: #1f6e33;
+    --money: #a8620a;
+    --freedom: #0e768e;
+    --creative: #9a5800;
     --relationships: #6d28d9;
     --rhythms: #9a5800;
-    --neon-blue: #9a5800;
-    --data-teal: #1f7f92;
-    --data-amber: #c27b26;
-    --data-violet: #6d28d9;
-    --data-red: #b91c1c;
-    --data-green: #15803d;
-    --data-lime: #4d7c0f;
-    --data-pink: #a21caf;
-    --data-grey: #6b625b;
-    --n-50: #292524; --n-100: #3a3430; --n-200: #4a433d; --n-300: #57534e; --n-400: #6b625b; --n-500: #8a8178;
-    --n-600: #b3a491; --n-700: #cfb797; --n-750: #cfb797; --n-800: #e7d8c8; --n-900: #f8ecdc; --n-950: #faf9f5;
 
-    --background: 48 33% 97%;         /* #faf9f5 */
-    --foreground: 12 6% 15%;          /* #292524 */
-    --card: 33 100% 96%;              /* #fff7ed */
+    --viz-mid: #f0e8df;
+    --shadow-md: 0 10px 28px rgba(41, 37, 36, 0.14);
+    --shadow-lg: 0 20px 48px rgba(41, 37, 36, 0.20);
+
+    --n-50: #292524; --n-100: #3a3430; --n-200: #4a433d; --n-300: #57534e; --n-400: #6b625b; --n-500: #877d74;
+    --n-600: #a89f96; --n-700: #c3bcb5; --n-750: #c3bcb5; --n-800: #d8d1c9; --n-900: #f8f0e6; --n-950: #fff7ed;
+
+    --background: 33 100% 96%;
+    --foreground: 12 6% 15%;
     --card-foreground: 12 6% 15%;
-    --popover: 33 100% 96%;
+    --popover: 33 56% 94%;
     --popover-foreground: 12 6% 15%;
-    --primary: 34 100% 30%;           /* #9a5800 */
     --primary-foreground: 33 100% 96%;
-    --secondary: 34 67% 92%;          /* #f8ecdc */
+    --secondary: 33 56% 94%;
     --secondary-foreground: 12 6% 15%;
-    --muted: 34 67% 92%;
-    --muted-foreground: 33 5% 32%;    /* #57534e */
-    --accent: 34 67% 92%;
+    --muted-foreground: 33 5% 32%;
     --accent-foreground: 12 6% 15%;
-    --destructive: 0 70% 35%;         /* #991b1b */
+    --destructive: 4 76% 40%;
     --destructive-foreground: 33 100% 96%;
-    --border: 31 39% 85%;             /* #e7d8c8 */
-    --input: 31 39% 85%;
+    --input: 32 16% 82%;
     --ring: 34 100% 30%;
-    --chart-1: 34 100% 30%;
-    --chart-2: 33 67% 45%;
-    --chart-3: 142 72% 29%;
+    --chart-1: 191 82% 31%;
+    --chart-2: 201 54% 37%;
+    --chart-3: 33 89% 35%;
     --chart-4: 263 70% 50%;
-    --chart-5: 0 70% 35%;
+    --chart-5: 4 76% 40%;
+  }
+
+  /* ============================================================================
+     4. LIGHT PINK (Lys rosa)
+     ============================================================================ */
+  html[data-theme="light-pink"] {
+    color-scheme: light;
+
+    --bg: #fcf2f5;
+    --surface: #fcf2f5;
+    --side-bg: #fcf2f5;
+    --ground: #fcf2f5;
+    --card: #fcf2f5;
+    --surface-subtle: #f5ebee;
+    --surface-1: #f5ebee;
+    --surface-2: #fcf2f5;
+    --card-hover: #f5ebee;
+    --surface-3: #f0e5e9;
+    --panel: var(--bg);
+    --scrim: rgba(44, 33, 39, 0.34);
+
+    --line-1: #e8dde1;
+    --border: #d7ccd0;
+    --line-2: #d7ccd0;
+    --border-strong: #c2b7bb;
+    --line-3: #c2b7bb;
+
+    --ink: #2c2127;
+    --ink-1: #2c2127;
+    --ink-2: #5e4f57;
+    --muted: #5e4f57;
+    --muted-2: #6e5e66;
+    --ink-3: #6e5e66;
+
+    --primary: #8e3563;
+    --accent-blue: #8e3563;
+    --neon-blue: #8e3563;
+    --primary-hover: #722a4f;
+    --accent-soft: #722a4f;
+    --primary-soft: rgba(142, 53, 99, 0.10);
+    --primary-rgb: 142, 53, 99;
+    --on-primary: #fcf2f5;
+    --focus-ring: rgba(142, 53, 99, 0.35);
+    --accent: #e8a45c;
+
+    --ok: #1f6e33;
+    --green: #1f6e33;
+    --warn: #a8620a;
+    --amber: #a8620a;
+    --err: #b42318;
+    --red: #b42318;
+
+    --health: #1f6e33;
+    --money: #a8620a;
+    --freedom: #0e768e;
+    --creative: #a8620a;
+    --relationships: #8e3563;
+    --rhythms: #8e3563;
+
+    --viz-mid: #ede3e7;
+    --shadow-md: 0 10px 28px rgba(44, 33, 39, 0.14);
+    --shadow-lg: 0 20px 48px rgba(44, 33, 39, 0.20);
+
+    --n-50: #2c2127; --n-100: #3d3037; --n-200: #4d3f47; --n-300: #5e4f57; --n-400: #6e5e66; --n-500: #8a7a82;
+    --n-600: #ab9ca4; --n-700: #c2b7bb; --n-750: #c2b7bb; --n-800: #d7ccd0; --n-900: #f5ebee; --n-950: #fcf2f5;
+
+    --background: 342 56% 97%;
+    --foreground: 327 14% 15%;
+    --card-foreground: 327 14% 15%;
+    --popover: 342 33% 94%;
+    --popover-foreground: 327 14% 15%;
+    --primary-foreground: 342 56% 97%;
+    --secondary: 342 33% 94%;
+    --secondary-foreground: 327 14% 15%;
+    --muted-foreground: 328 9% 34%;
+    --accent-foreground: 327 14% 15%;
+    --destructive: 4 76% 40%;
+    --destructive-foreground: 342 56% 97%;
+    --input: 338 11% 82%;
+    --ring: 329 46% 38%;
+    --chart-1: 191 82% 31%;
+    --chart-2: 201 54% 37%;
+    --chart-3: 33 89% 35%;
+    --chart-4: 263 70% 50%;
+    --chart-5: 4 76% 40%;
+  }
+
+  /* ============================================================================
+     5. PAPER (Papir) — dark neutral theme, inherits dark --viz-1..8
+     ============================================================================ */
+  html[data-theme="paper"] {
+    color-scheme: dark;
+
+    --bg: #191919;
+    --surface: #191919;
+    --side-bg: #191919;
+    --ground: #191919;
+    --card: #191919;
+    --surface-subtle: #202020;
+    --surface-1: #202020;
+    --surface-2: #191919;
+    --card-hover: #202020;
+    --surface-3: #252525;
+    --panel: var(--bg);
+    --scrim: rgba(0, 0, 0, 0.62);
+
+    --line-1: #2b2b2b;
+    --border: #3d3d3d;
+    --line-2: #3d3d3d;
+    --border-strong: #525151;
+    --line-3: #525151;
+
+    --ink: #e3e2e0;
+    --ink-1: #e3e2e0;
+    --ink-2: #9b9b9b;
+    --muted: #9b9b9b;
+    --muted-2: #7d7d7d;
+    --ink-3: #7d7d7d;
+
+    --primary: #ebebea;
+    --accent-blue: #ebebea;
+    --neon-blue: #ebebea;
+    --primary-hover: #ffffff;
+    --accent-soft: #ffffff;
+    --primary-soft: rgba(255, 255, 255, 0.08);
+    --primary-rgb: 235, 235, 234;
+    --on-primary: #191919;
+    --focus-ring: rgba(235, 235, 234, 0.35);
+    --accent: #ca9849;
+
+    --ok: #22c55e;
+    --green: #22c55e;
+    --warn: #ca9849;
+    --amber: #ca9849;
+    --err: #f87171;
+    --red: #f87171;
+
+    --health: #22c55e;
+    --money: #ca9849;
+    --freedom: #93c5fd;
+    --creative: #f08a4b;
+    --relationships: #a78bfa;
+    --rhythms: #ebebea;
+
+    --viz-mid: #272727;
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 22px 56px rgba(0, 0, 0, 0.65);
+
+    --n-50: #e3e2e0; --n-100: #d5d4d2; --n-200: #c4c3c1; --n-300: #aeaeac; --n-400: #9b9b9b; --n-500: #7d7d7d;
+    --n-600: #666666; --n-700: #525151; --n-750: #525151; --n-800: #3d3d3d; --n-900: #202020; --n-950: #191919;
+
+    --background: 0 0% 10%;
+    --foreground: 40 5% 88%;
+    --card-foreground: 40 5% 88%;
+    --popover: 0 0% 13%;
+    --popover-foreground: 40 5% 88%;
+    --primary-foreground: 0 0% 10%;
+    --secondary: 0 0% 13%;
+    --secondary-foreground: 40 5% 88%;
+    --muted-foreground: 0 0% 61%;
+    --accent-foreground: 40 5% 88%;
+    --destructive: 0 91% 71%;
+    --destructive-foreground: 0 0% 10%;
+    --input: 0 0% 24%;
+    --ring: 60 3% 92%;
+    --chart-1: 190 56% 52%;
+    --chart-2: 213 84% 65%;
+    --chart-3: 42 89% 64%;
+    --chart-4: 255 92% 76%;
+    --chart-5: 23 85% 62%;
+  }
+
+  /* ============================================================================
+     6. LIGHT PAPER (Lys papir) — light neutral theme, inherits light --viz-1..8
+     ============================================================================ */
+  html[data-theme="paper-light"] {
+    color-scheme: light;
+
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --side-bg: #ffffff;
+    --ground: #ffffff;
+    --card: #ffffff;
+    --surface-subtle: #f7f7f7;
+    --surface-1: #f7f7f7;
+    --surface-2: #ffffff;
+    --card-hover: #f7f7f7;
+    --surface-3: #f2f2f2;
+    --panel: var(--bg);
+    --scrim: rgba(25, 25, 25, 0.30);
+
+    --line-1: #ebebeb;
+    --border: #d8d8d8;
+    --line-2: #d8d8d8;
+    --border-strong: #c2c2c2;
+    --line-3: #c2c2c2;
+
+    --ink: #252525;
+    --ink-1: #252525;
+    --ink-2: #6b6b6b;
+    --muted: #6b6b6b;
+    --muted-2: #767674;
+    --ink-3: #767674;
+
+    --primary: #191919;
+    --accent-blue: #191919;
+    --neon-blue: #191919;
+    --primary-hover: #000000;
+    --accent-soft: #191919;
+    --primary-soft: rgba(25, 25, 25, 0.07);
+    --primary-rgb: 25, 25, 25;
+    --on-primary: #ffffff;
+    --focus-ring: rgba(25, 25, 25, 0.30);
+    --accent: #cb912f;
+
+    --ok: #1f6e33;
+    --green: #1f6e33;
+    --warn: #a8620a;
+    --amber: #a8620a;
+    --err: #b42318;
+    --red: #b42318;
+
+    --health: #1f6e33;
+    --money: #a8620a;
+    --freedom: #0e768e;
+    --creative: #a8620a;
+    --relationships: #6d28d9;
+    --rhythms: #191919;
+
+    --viz-mid: #f0f0f0;
+    --shadow-md: 0 10px 28px rgba(25, 25, 25, 0.12);
+    --shadow-lg: 0 20px 48px rgba(25, 25, 25, 0.18);
+
+    --n-50: #252525; --n-100: #3a3a38; --n-200: #50504e; --n-300: #6b6b6b; --n-400: #767674; --n-500: #8f8f8a;
+    --n-600: #a4a49f; --n-700: #c2c2c2; --n-750: #c2c2c2; --n-800: #d8d8d8; --n-900: #f7f7f7; --n-950: #ffffff;
+
+    --background: 0 0% 100%;
+    --foreground: 0 0% 15%;
+    --card-foreground: 0 0% 15%;
+    --popover: 0 0% 97%;
+    --popover-foreground: 0 0% 15%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 0 0% 97%;
+    --secondary-foreground: 0 0% 15%;
+    --muted-foreground: 0 0% 42%;
+    --accent-foreground: 0 0% 15%;
+    --destructive: 4 76% 40%;
+    --destructive-foreground: 0 0% 100%;
+    --input: 0 0% 85%;
+    --ring: 0 0% 10%;
+    --chart-1: 191 82% 31%;
+    --chart-2: 201 54% 37%;
+    --chart-3: 33 89% 35%;
+    --chart-4: 263 70% 50%;
+    --chart-5: 4 76% 40%;
   }
 }
 
 @layer base {
   * {
-    @apply border-border;
+    border-color: var(--border);
   }
-  html, body {
-    overflow-x: hidden; /* Prevent horizontal scroll on mobile */
+  html {
+    overflow-x: clip;
+    background: var(--bg);
+    color: var(--ink);
   }
-  html { background: var(--ground); }
-  ::selection { background: var(--primary-soft); color: var(--ink-1); }
+  ::selection {
+    background: var(--primary-soft);
+    color: var(--ink);
+  }
   body {
-    @apply bg-background text-foreground;
+    background: var(--bg);
+    color: var(--ink);
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: var(--fs-body);
+    font-weight: 400;
     line-height: 1.55;
     font-feature-settings: "rlig" 1, "calt" 1;
     font-variant-numeric: tabular-nums;
@@ -189,132 +679,355 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Headings: Outfit for titles, Fira Code caps for small labels */
+  /* Headings: Outfit 500 for page titles, Albert Sans 500 for panel/section titles, Fira Code 400 for labels */
   h1 {
     font-family: var(--font-display);
-    font-size: var(--type-figure);
+    font-size: var(--fs-title);
     font-weight: 500;
     line-height: 1.15;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
   h2 {
-    font-family: var(--font-display);
+    font-family: var(--font-sans);
     font-size: 16px;
     font-weight: 500;
     line-height: 1.3;
     letter-spacing: -0.01em;
   }
   h3 {
-    font-family: var(--font-display);
-    font-size: 15px;
+    font-family: var(--font-sans);
+    font-size: var(--fs-panel-title);
     font-weight: 500;
     line-height: 1.35;
   }
   h4, h5, h6 {
     font-family: var(--font-mono);
-    font-size: 11px;
+    font-size: var(--fs-label);
     font-weight: 400;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--ink-2);
+    color: var(--muted);
+  }
+  th {
+    font-family: var(--font-mono);
+    font-size: var(--fs-label);
+    font-weight: 400;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  td {
+    font-size: var(--fs-table);
+    font-weight: 400;
   }
   :focus-visible {
-    outline: 1px solid var(--accent-blue);
+    outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
-  b, strong { font-weight: 500; }
+  b, strong {
+    font-weight: 500;
+  }
 }
 
-/* Custom scrollbar - thin, on the muted ink */
+/* ============================================================================
+   SKIP LINK & 240PX SIDEBAR APPLICATION SHELL
+   ============================================================================ */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.shell-root {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  align-items: start;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+html[data-sidebar-collapsed="true"] .shell-root {
+  grid-template-columns: 64px minmax(0, 1fr);
+}
+
+.shell-sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--side-bg);
+  border-right: 1px solid var(--border);
+  z-index: 40;
+  min-width: 0;
+}
+
+.shell-sidebar-nav {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: 16px;
+}
+
+.shell-content-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+}
+
+.shell-main {
+  width: min(100%, 1440px);
+  margin: 0 auto;
+  padding: 20px 32px 56px;
+  flex: 1 1 auto;
+  min-width: 0;
+  position: relative;
+}
+.shell-main:focus {
+  outline: none;
+}
+
+.shell-mobile-bar {
+  display: none;
+}
+
+.shell-drawer-backdrop {
+  display: none;
+}
+
+.shell-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-decoration: none;
+  cursor: pointer;
+  min-width: 0;
+}
+.shell-nav-item:hover,
+.shell-nav-item:focus-visible {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--ink);
+}
+.shell-nav-item[aria-current="page"],
+.shell-nav-item.is-active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--ink);
+}
+
+.shell-group-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.shell-group-btn:hover {
+  color: var(--ink);
+}
+
+@media (max-width: 959px) {
+  .shell-root,
+  html[data-sidebar-collapsed="true"] .shell-root {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shell-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 45;
+    height: 52px;
+    padding: 0 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .shell-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(288px, 86vw);
+    height: 100dvh;
+    z-index: 70;
+    transform: translateX(-104%);
+    border-right: 1px solid var(--border-strong);
+  }
+  .shell-sidebar.is-drawer-open {
+    transform: translateX(0);
+    box-shadow: var(--shadow-lg);
+  }
+  .shell-drawer-backdrop.is-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    background: var(--scrim);
+  }
+  .shell-nav-item {
+    min-height: 44px;
+    padding: 10px 12px;
+  }
+  .shell-group-btn {
+    min-height: 40px;
+  }
+  .shell-content-col {
+    min-height: calc(100dvh - 52px);
+  }
+  .shell-main {
+    padding: 18px 16px 48px;
+  }
+}
+
+/* ============================================================================
+   CUSTOM SCROLLBARS
+   ============================================================================ */
 ::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
+  width: 5px;
+  height: 5px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.2);
-  border-radius: 2px;
+  background: color-mix(in srgb, var(--muted) 28%, transparent);
+  border-radius: 3px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.4);
+  background: color-mix(in srgb, var(--muted) 50%, transparent);
 }
 
-/* Kanban — make horizontal scroll obvious so users see there's more */
 .kanban-scroll::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 .kanban-scroll::-webkit-scrollbar-track {
-  background: hsl(var(--muted-foreground) / 0.06);
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--muted) 8%, transparent);
+  border-radius: min(6px, var(--radius));
 }
 .kanban-scroll::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted-foreground) / 0.5);
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: min(6px, var(--radius));
   border: 2px solid transparent;
   background-clip: content-box;
 }
 .kanban-scroll::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground) / 0.8);
+  background: color-mix(in srgb, var(--muted) 72%, transparent);
   background-clip: content-box;
 }
 .kanban-scroll {
   scrollbar-width: auto;
-  scrollbar-color: hsl(var(--muted-foreground) / 0.5) transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted) 45%, transparent) transparent;
 }
 
-/* Label voices live in the components layer so text-ink-* utilities can still set their colour. */
+/* ============================================================================
+   TYPOGRAPHY & LABEL VOICES
+   ============================================================================ */
 @layer components {
   .page-title {
-    font: 500 var(--type-figure)/1.3 var(--font-display);
-    letter-spacing: -0.015em;
+    font-family: var(--font-display);
+    font-size: var(--fs-title);
+    font-weight: 500;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+  }
+
+  .panel-title {
+    font-family: var(--font-sans);
+    font-size: var(--fs-panel-title);
+    font-weight: 500;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--ink);
   }
 
   .stat-value {
-    font: 400 var(--type-figure)/1.35 var(--font-mono);
+    font-family: var(--font-display);
+    font-size: var(--fs-figure);
+    font-weight: 500;
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.025em;
     overflow-wrap: anywhere;
     min-width: 0;
   }
 
-  /* Mono text */
   .mono {
     font-family: var(--font-mono);
     font-feature-settings: "tnum", "zero";
   }
 
-  /* Small caps label — the figure-label voice from the Work modals */
   .label-caps {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: var(--fs-label);
     font-weight: 400;
     line-height: 1.4;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--ink-2);
+    color: var(--muted);
   }
 
-  /* Small uppercase metric label (legacy consumer; prefer PanelHeader/StatTile) */
   .metric-label {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: var(--fs-label);
     font-weight: 400;
+    line-height: 1.4;
     text-transform: uppercase;
-    letter-spacing: 0.16em;
-    color: var(--ink-2);
+    letter-spacing: 0.08em;
+    color: var(--muted);
   }
 }
 
-/* Progress track — a 2px rail; dimension colour when present, otherwise the accent. */
+/* ============================================================================
+   PROGRESS, SKELETON, LIVE HUB, TOOLTIPS, PALETTE HELPERS
+   ============================================================================ */
 .progress-bar {
   height: 2px;
-  background: var(--line-2);
+  background: var(--border);
   border: 0;
   border-radius: 0;
   overflow: hidden;
@@ -323,15 +1036,12 @@
 .progress-bar-fill {
   height: 100%;
   border-radius: 0;
-  background: var(--category-color, var(--accent-blue));
-  transition: width 0.3s ease-out;
+  background: var(--category-color, var(--primary));
 }
 
-/* Skeleton loading states: a hairline block that breathes on the shared clock */
 .skeleton {
-  background: var(--surface-3);
-  animation: skeleton-breathe calc(var(--cycle) / 5) ease-in-out infinite;
-  border-radius: 2px;
+  background: var(--card-hover);
+  border-radius: min(6px, var(--radius));
 }
 
 @keyframes skeleton-breathe {
@@ -344,43 +1054,254 @@
   width: 100%;
   margin: 0.5rem 0;
 }
-
 .skeleton-line.short { width: 60%; }
 .skeleton-line.medium { width: 80%; }
+.skeleton-circle { width: 40px; height: 40px; border-radius: 50%; }
+.skeleton-chart { height: 200px; width: 100%; }
 
-.skeleton-circle {
-  width: 40px;
-  height: 40px;
+/* Live hub mark */
+.fig-hub {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  flex: none;
+}
+.fig-hub::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  border: 1px solid var(--primary);
+  opacity: 0;
+}
+.fig-hub > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+@keyframes fig-ping {
+  0%, 8% { opacity: 0; transform: scale(1); }
+  9% { opacity: 1; transform: scale(1); }
+  19%, 100% { opacity: 0; transform: scale(1.8); }
 }
 
-.skeleton-chart {
-  height: 200px;
+/* Palette hairline loading bar */
+.palette-loader {
+  position: relative;
+  height: 2px;
+  width: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+.palette-loader.is-loading {
+  background: var(--primary-soft);
+}
+.palette-loader.is-loading::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -35%;
+  width: 35%;
+  background: var(--primary);
+}
+@keyframes palette-sweep {
+  0% { left: -35%; }
+  100% { left: 100%; }
+}
+
+/* Palette match highlight */
+.palette-mark {
+  background: var(--primary-soft);
+  color: var(--ink);
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+/* Standard visualization and chrome tooltip (flat hairline, zero shadow) */
+.viz-tooltip {
+  position: fixed;
+  z-index: 400;
+  pointer-events: none;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: none;
+  padding: 9px 12px;
+  max-width: min(320px, calc(100vw - 12px));
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.viz-tooltip-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.viz-tooltip-subtitle {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.viz-tooltip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.viz-tooltip-row.is-muted {
+  color: var(--muted-2);
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.viz-tooltip-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  min-width: 0;
+}
+.viz-tooltip-val {
+  color: var(--ink);
+  flex: none;
+}
+.viz-tooltip-meta,
+.viz-tooltip-hint {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-2);
+  font-size: 12px;
+}
+
+/* Floating popovers and dialogs */
+.shell-popover {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.palette-dialog {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+.shell-modal-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: var(--scrim);
+}
+
+/* ============================================================================
+   MOTION CONTROL — explicit shell-motion toggle (never auto-disabled by media query alone)
+   ============================================================================ */
+:where(html:not([data-motion="off"])) .shell-sidebar {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+:where(html:not([data-motion="off"])) .shell-nav-item,
+:where(html:not([data-motion="off"])) .shell-group-btn {
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+:where(html:not([data-motion="off"])) .progress-bar-fill {
+  transition: width 300ms ease-out;
+}
+:where(html:not([data-motion="off"])) .skeleton {
+  animation: skeleton-breathe calc(var(--cycle) / 5) ease-in-out infinite;
+}
+:where(html:not([data-motion="off"])) .fig-hub::before {
+  animation: fig-ping var(--cycle) cubic-bezier(.22, 1, .36, 1) infinite;
+}
+:where(html:not([data-motion="off"])) .palette-loader.is-loading::after {
+  animation: palette-sweep 1s linear infinite;
+}
+:where(html:not([data-motion="off"])) [data-sensitive] {
+  transition: filter 240ms ease;
+}
+
+:where(html[data-motion="off"]) *,
+:where(html[data-motion="off"]) *::before,
+:where(html[data-motion="off"]) *::after {
+  transition-duration: 0s !important;
+  transition-delay: 0s !important;
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+:where(html[data-motion="off"]) .palette-loader.is-loading::after {
+  left: 0;
   width: 100%;
 }
 
-/* ── Live hub — the pulse from the Work illustrations: a teal core whose ring
-   pings once per shared --cycle. */
-.fig-hub { position: relative; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--line-3); }
-.fig-hub::before {
-  content: ''; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--accent-blue); opacity: 0;
-  animation: fig-ping var(--cycle) cubic-bezier(.22, 1, .36, 1) infinite;
+/* Smooth root crossfade for theme switch via View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
 }
-.fig-hub > i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent-blue); }
-@keyframes fig-ping { 0%, 8% { opacity: 0; transform: scale(1); } 9% { opacity: 1; transform: scale(1); } 19%, 100% { opacity: 0; transform: scale(1.8); } }
+html[data-motion="off"]::view-transition-old(root),
+html[data-motion="off"]::view-transition-new(root) {
+  animation-duration: 0.01ms !important;
+}
 
-/* ══════════════════════════════════════════════════════════════
-   MINIMAL LAYER — the Work-modal / HYROX-minimalistic rules, applied to
-   every surface after the utilities so stray classes cannot bring back
-   shadows, glows, gradients, heavy weights or oversized radii.
-   ══════════════════════════════════════════════════════════════ */
-*, *::before, *::after { box-shadow: none !important; text-shadow: none !important; }
-[class*="bg-gradient-"], [class*="backdrop-blur"] { background-image: none !important; backdrop-filter: none !important; }
-.font-semibold, .font-bold, .font-extrabold, .font-black { font-weight: 500 !important; }
-.rounded-xl, .rounded-2xl, .rounded-3xl { border-radius: 10px !important; }
-.animate-pulse-glow, .animate-pulse { animation: none !important; }
+/* Instantaneous color swap during fallback theme switch */
+:where(html.theme-switching) *,
+:where(html.theme-switching) *::before,
+:where(html.theme-switching) *::after {
+  transition: none !important;
+}
 
-/* Names and descriptions remain readable at every width. */
+/* ============================================================================
+   MINIMAL LAYER — flat hairline discipline, weights 400/500 only, >= 12px floor
+   ============================================================================ */
+/* .st-* er settet i public/studio: der er skyggen formen på merket og knappen. */
+*:not(.is-drawer-open, .st-merke, .st-knapp, .st-kort),
+*::before,
+*::after {
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+[class*="bg-gradient-"], [class*="backdrop-blur"] {
+  background-image: none !important;
+  backdrop-filter: none !important;
+}
+.font-semibold, .font-bold, .font-extrabold, .font-black {
+  font-weight: 500 !important;
+}
+.rounded-xl, .rounded-2xl, .rounded-3xl {
+  border-radius: 10px !important;
+}
+.animate-pulse-glow, .animate-pulse {
+  animation: none !important;
+}
+
+/* Minimum 12px product text floor across legacy sub-pages */
+.text-\[9px\], .text-\[10px\], .text-\[11px\] {
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+}
+
+/* Names and descriptions remain readable at every width */
 .truncate, .text-ellipsis, [class*="line-clamp-"] {
   white-space: normal;
   overflow: visible;
@@ -388,45 +1309,55 @@
   overflow-wrap: anywhere;
   -webkit-line-clamp: unset;
 }
-[class*="line-clamp-"] { display: block; }
+[class*="line-clamp-"] {
+  display: block;
+}
 
-/* Only explicitly categorised panels carry a coloured left hairline. */
-.category-panel { border-left-color: var(--category-color); }
+/* Categorised panels carry a coloured left hairline */
+.category-panel {
+  border-left-color: var(--category-color);
+}
 
-/* The 7px figure key: outlined square with a faint tint of its own colour. */
-.fig-key { display: inline-block; flex: none; width: 7px; height: 7px; border: 1px solid currentColor; background: color-mix(in srgb, currentColor 14%, transparent); }
+/* 7px figure key: outlined square with faint tint of its own colour */
+.fig-key {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
 .fig-key.is-round { border-radius: 50%; }
 .fig-key.is-plan { border-style: dashed; background: transparent; }
 
-/* Tooltips and popovers sit on the modal surface with a figure-line border. */
-.recharts-default-tooltip { background: var(--surface-1) !important; border: 1px solid var(--line-3) !important; border-radius: 10px !important; font: 400 11px/1.6 var(--font-mono) !important; color: var(--ink-1) !important; }
-.recharts-cartesian-axis-tick text, .recharts-label { font-family: var(--font-mono) !important; font-size: 10px !important; fill: var(--ink-3); }
-.recharts-legend-item-text { font: 400 10px/1.6 var(--font-mono); letter-spacing: .1em; color: var(--ink-2) !important; }
-.recharts-cartesian-grid line { stroke: var(--line-1); stroke-dasharray: 2 4; }
-
-/* Reduced motion: stop transitions and one-off motion, but keep the hub's slow ping —
-   it carries meaning and runs on the one shared clock. */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *:not(.fig-hub)::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+/* Recharts defaults aligned to tokens and 12px floor */
+.recharts-default-tooltip {
+  background: var(--surface) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 10px !important;
+  font: 400 12px/1.45 var(--font-mono) !important;
+  color: var(--ink) !important;
+  box-shadow: none !important;
+}
+.recharts-cartesian-axis-tick text,
+.recharts-label {
+  font-family: var(--font-mono) !important;
+  font-size: 12px !important;
+  fill: var(--chart-axis);
+}
+.recharts-legend-item-text {
+  font: 400 12px/1.5 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--muted) !important;
+}
+.recharts-cartesian-grid line {
+  stroke: var(--chart-grid);
+  stroke-dasharray: 2 4;
 }
 
-/* ── Observer Mode ─────────────────────────────────────────────────────────
-   The pre-paint script in layout.tsx + ObserverModeContext put
-   `observer-active` and `data-observer-scope` (full | fine | open) on <html>.
-   Route classification lives in src/lib/observer.ts — the one map. */
-
-[data-sensitive] {
-  transition: filter 0.3s ease;
-}
-
-/* Element-level blur on mixed ("fine") pages. 7px makes body text unreadable;
-   4px did not. */
+/* ============================================================================
+   OBSERVER MODE
+   ============================================================================ */
 html.observer-active [data-sensitive] {
   filter: blur(7px) saturate(0.3);
   user-select: none;
@@ -434,7 +1365,6 @@ html.observer-active [data-sensitive] {
   position: relative;
 }
 
-/* Hero-scale text needs more. */
 html.observer-active [data-sensitive="strong"] {
   filter: blur(14px) saturate(0.3);
 }
@@ -443,14 +1373,70 @@ html.observer-active [data-sensitive]::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: color-mix(in srgb, var(--ground) 15%, transparent);
+  background: color-mix(in srgb, var(--bg) 15%, transparent);
   border-radius: inherit;
   pointer-events: none;
 }
 
-/* Wholly-personal pages: blur the entire content pane. Header/nav stay usable. */
+/* Wholly-personal pages: blur the content pane; sidebar/nav remain usable */
 html.observer-active[data-observer-scope="full"] main {
   filter: blur(16px) saturate(0.25);
   user-select: none;
   pointer-events: none;
 }
+
+/* ============================================================================
+   DE ÅTTE UTSEENDENE FRA SETTET (public/studio)
+   Står data-theme ikke på <html>, gjelder data-stil og data-base fra studio.js. Her får navnene Pulse bruker, verdiene
+   fra settet, så hver side følger valget uten å skrives om. Grafene beholder --viz-* etter lyst og mørkt.
+   ============================================================================ */
+html[data-stil]:not([data-theme]) {
+  --font-display: var(--f-tittel);
+  --font-sans: var(--f-tekst);
+  --font-mono: var(--f-grunn);
+  --radius: min(var(--r-kort), 10px);
+
+  --surface: var(--bg); --side-bg: var(--bg); --ground: var(--bg); --card: var(--bg); --surface-2: var(--bg); --panel: var(--bg);
+  --surface-subtle: var(--flate); --surface-1: var(--flate); --card-hover: var(--hover); --surface-3: var(--hevet);
+  --scrim: rgb(0 0 0 / 0.55);
+
+  --line-1: var(--linje); --border: var(--linje); --line-2: var(--linje); --border-strong: var(--kant); --line-3: var(--kant);
+
+  --ink: var(--blekk); --ink-1: var(--blekk); --ink-2: var(--dempet); --muted: var(--dempet); --muted-2: var(--dempet); --ink-3: var(--dempet);
+
+  --primary: var(--aksent); --accent-blue: var(--aksent); --neon-blue: var(--aksent); --accent-soft: var(--aksent);
+  --primary-hover: color-mix(in srgb, var(--aksent) 82%, var(--sterk));
+  --primary-soft: color-mix(in srgb, var(--aksent) 12%, transparent);
+  --on-primary: var(--paa-aksent);
+  --focus-ring: color-mix(in srgb, var(--aksent) 70%, transparent);
+  --accent: var(--jobber);
+
+  --ok: var(--ferdig); --green: var(--ferdig); --warn: var(--jobber); --amber: var(--jobber); --err: var(--feil); --red: var(--feil);
+  --health: var(--ferdig); --money: var(--jobber); --freedom: var(--aksent); --creative: var(--jobber); --relationships: var(--data-violet); --rhythms: var(--aksent);
+  --viz-mid: var(--hevet);
+
+  --n-50: var(--sterk); --n-100: var(--blekk); --n-200: var(--blekk); --n-300: var(--dempet); --n-400: var(--dempet); --n-500: var(--svak);
+  --n-600: var(--svak); --n-700: var(--kant); --n-750: var(--kant); --n-800: var(--linje); --n-900: var(--flate); --n-950: var(--bg);
+}
+html[data-stil]:not([data-theme]) :is(.rounded-\[10px\], .rounded-\[8px\], .rounded-\[6px\], .rounded-xl, .rounded-2xl, .rounded-3xl) {
+  border-radius: var(--radius) !important;
+}
+
+/* Den andre veien: har han valgt et av de seks temaene i den nye visningen, får forsiden og toppfeltet fargene derfra. */
+html[data-theme][data-stil] {
+  --bg: var(--ground); --flate: var(--surface-subtle); --hevet: var(--surface-3); --hover: var(--card-hover); --valgt: var(--primary-soft);
+  --linje: var(--border); --kant: var(--border-strong); --blekk: var(--ink); --sterk: var(--ink); --dempet: var(--muted); --svak: var(--muted-2);
+  --aksent: var(--primary); --paa-aksent: var(--on-primary); --jobber: var(--warn); --feil: var(--err); --ferdig: var(--ok); --utvalg: var(--primary-soft);
+  --f-grunn: var(--font-mono); --f-tekst: var(--font-sans); --f-tittel: var(--font-display); --t-vekt: 500;
+  --r-kort: 10px; --r-knapp: 8px; --r-felt: 10px; --felt: transparent; --paa-felt: inherit;
+}
+html[data-theme][data-stil] .studio { background-image: none; border-top: 0; }
+
+/* ============================================================================
+   MODULAR STYLESHEET LAYERS (Wave 0–3, print last)
+   ============================================================================ */
+@import "../styles/figures.css";
+@import "../styles/viz-controls.css";
+@import "../styles/shell-v2.css";
+@import "../styles/studio-skall.css";
+@import "../styles/print.css";

@@ -1,0 +1,266 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "pulse",
+      "term": "Pulse",
+      "definition": "Den samlede lokale Bun-daemonen som kjører HTTP-API, cron-jobber, statisk Observability-levering, varsler og helsesjekker på `127.0.0.1:31337`.",
+      "chapterId": "02-pulse-runtime",
+      "related": [
+        "module-switch",
+        "sqlite-wal"
+      ]
+    },
+    {
+      "id": "telos",
+      "term": "TELOS",
+      "definition": "Strukturert personlig kontekst for mål, problemer, strategier og narrativer, lagret i det private brukerlaget og overvåket for ferskhet.",
+      "chapterId": "01-overview",
+      "related": [
+        "freshness-summary"
+      ]
+    },
+    {
+      "id": "nav-manifest",
+      "term": "Navigasjonsmanifest",
+      "definition": "Én felles sannhetskilde i `PULSE/lib/nav-manifest.ts` for alle sider, modulbrytere, `goKey`-snarveier, søkeområder og Observer-nivåer.",
+      "chapterId": "01-overview",
+      "related": [
+        "module-switch",
+        "observer-mode"
+      ]
+    },
+    {
+      "id": "module-switch",
+      "term": "Modulbryter",
+      "definition": "Konfigurasjonsflagg under `[modules]` i `PULSE.toml` og `PULSE.user.toml`. Når en modul er avslått, lastes den ikke, API-rutene gir `404` og menylenken skjules.",
+      "chapterId": "02-pulse-runtime",
+      "related": [
+        "pulse",
+        "nav-manifest"
+      ]
+    },
+    {
+      "id": "sqlite-wal",
+      "term": "SQLite WAL",
+      "definition": "Lokal SQLite-lagring med `journal_mode = wal`, `foreign_keys = ON` og `BEGIN IMMEDIATE`-transaksjoner, verifisert på lokalt filsystem via `sqlite-inspector.ts`.",
+      "chapterId": "02-pulse-runtime",
+      "related": [
+        "pulse",
+        "aes-gcm"
+      ]
+    },
+    {
+      "id": "freshness-summary",
+      "term": "Ferskhetssammendrag",
+      "definition": "Lettvektsstatus fra `GET /api/freshness/summary` utledet direkte fra faktiske filendringstider i brukerlaget, minnet og `state.json`.",
+      "chapterId": "02-pulse-runtime",
+      "related": [
+        "telos",
+        "sha256-fingerprint"
+      ]
+    },
+    {
+      "id": "observer-mode",
+      "term": "Observer-modus",
+      "definition": "Skjermdelings- og visningsmodus som skjuler sensitive personlige data per rute basert på `observerScope` (`open`, `fine`, `full`) og stenger tilgang til ønsker og vedlegg.",
+      "chapterId": "03-security-privacy",
+      "related": [
+        "read-only-mode",
+        "nav-manifest"
+      ]
+    },
+    {
+      "id": "read-only-mode",
+      "term": "Lesemodus",
+      "definition": "Serverhåndhevet skrivebeskyttelse (`LIFEOS_READ_ONLY=1` eller tidsbegrenset økt) som avviser alle muterende forespørsler, nedlastinger, PDF-eksport og AI-skriving med `403`.",
+      "chapterId": "03-security-privacy",
+      "related": [
+        "observer-mode",
+        "approval-gate"
+      ]
+    },
+    {
+      "id": "aes-gcm",
+      "term": "AES-256-GCM",
+      "definition": "Autentisert symmetrisk kryptering i `PULSE/lib/crypto.ts` med nøkkel utenfor repoet og støtte for nøkkelrotasjon via `LIFEOS_DATA_PREVIOUS_KEYS`.",
+      "chapterId": "03-security-privacy",
+      "related": [
+        "change-wishes",
+        "quiet-hours-queue"
+      ]
+    },
+    {
+      "id": "tailnet-guard",
+      "term": "Tailnet-vakt",
+      "definition": "Tilgangskontroll i `PULSE/lib/tailnet-guard.ts` som krever godkjent `Tailscale-User-Login` fra `LIFEOS_PULSE_ALLOWED_LOGINS` og blokkerer avviste IP-adresser med `403`.",
+      "chapterId": "03-security-privacy",
+      "related": [
+        "rate-limit"
+      ]
+    },
+    {
+      "id": "rate-limit",
+      "term": "Rate-limiter",
+      "definition": "Token-bucket begrensning per rutegruppe (`search`, `ai-regenerate`, `mutations`, `mcp`, `workshop`, `refresh`) som returnerer `429` med `Retry-After` og logger sikkerhetssignal.",
+      "chapterId": "03-security-privacy",
+      "related": [
+        "tailnet-guard",
+        "ops-events"
+      ]
+    },
+    {
+      "id": "billing-guard",
+      "term": "Billing Guard",
+      "definition": "Sikkerhetsregel som fjerner `ANTHROPIC_API_KEY` og `ANTHROPIC_AUTH_TOKEN` fra miljøet før AI-underprosesser startes, slik at kall kun bruker abonnement og aldri betalt API-nøkkel.",
+      "chapterId": "04-search-shortcuts-ai",
+      "related": [
+        "ask-panel"
+      ]
+    },
+    {
+      "id": "command-palette",
+      "term": "Kommandopalett",
+      "definition": "Globalt søk (`Cmd+K` eller `Ctrl+K`) som sender `POST /api/search` uten søkeord i URL eller logg, bevarer `æ`, `ø` og `å` og følger 350ms tidsbudsjett.",
+      "chapterId": "04-search-shortcuts-ai",
+      "related": [
+        "ask-panel",
+        "nav-manifest"
+      ]
+    },
+    {
+      "id": "ask-panel",
+      "term": "Spør-panel",
+      "definition": "Global dialog (`Cmd+J` eller `Ctrl+J`) som svarer regel-først uten AI og deretter lar brukeren eskalere eksplisitt til strømmende AI med kildebevis og tallkontroll.",
+      "chapterId": "04-search-shortcuts-ai",
+      "related": [
+        "billing-guard",
+        "number-check",
+        "command-palette"
+      ]
+    },
+    {
+      "id": "number-check",
+      "term": "Tallkontroll",
+      "definition": "Deterministisk verifisering i `PULSE/lib/number-check.ts` som kontrollerer tall og referanser i AI-svar mot faktiske kildedata lagret i kjøringen.",
+      "chapterId": "04-search-shortcuts-ai",
+      "related": [
+        "ask-panel"
+      ]
+    },
+    {
+      "id": "change-wishes",
+      "term": "Endringsønsker",
+      "definition": "Kryptert oppgave- og forbedringsflyt i `wishes.sqlite` med magisk-byte vedleggsvalidering, SHA-256 duplikatsjekk, aktørisolasjon og prompt-injeksjonssikret agentbrief.",
+      "chapterId": "05-wishes-worklist-notifications",
+      "related": [
+        "aes-gcm",
+        "worklist"
+      ]
+    },
+    {
+      "id": "worklist",
+      "term": "Arbeidsliste",
+      "definition": "Føderert oppgavefeed i `PULSE/modules/worklist.ts` som samler lokale oppgaver og godkjente HTTPS/Tailscale-kilder med streng tidsgrense og toveis ferdig-synkronisering.",
+      "chapterId": "05-wishes-worklist-notifications",
+      "related": [
+        "change-wishes"
+      ]
+    },
+    {
+      "id": "quiet-hours-queue",
+      "term": "Stilletidskø",
+      "definition": "Konfigurerbar hvileperiode (`21:00` til `06:00` som standard) der utgående e-poster lagres kryptert i `held_mails` og tømmes kontrollert etter stilletid.",
+      "chapterId": "05-wishes-worklist-notifications",
+      "related": [
+        "at-most-once-mail",
+        "aes-gcm"
+      ]
+    },
+    {
+      "id": "at-most-once-mail",
+      "term": "At-most-once e-post",
+      "definition": "Utsendingsmodell i `PULSE/lib/mailer.ts` med atomisk tilstandsovergang og `MailOutcomeUnknown` slik at usikre utfall aldri sendes dobbelt automatisk.",
+      "chapterId": "05-wishes-worklist-notifications",
+      "related": [
+        "quiet-hours-queue"
+      ]
+    },
+    {
+      "id": "mcp",
+      "term": "MCP",
+      "definition": "Model Context Protocol eksponert som lokal Streamable HTTP JSON-RPC 2.0-tjeneste bak verts-, tailnet- og valgfri timing-safe Bearer-kontroll.",
+      "chapterId": "06-dashboards-workshop-mcp",
+      "related": [
+        "operation-catalog",
+        "approval-gate"
+      ]
+    },
+    {
+      "id": "operation-catalog",
+      "term": "Operasjonskatalog",
+      "definition": "Maskinlesbart register i `PULSE/lib/operation-catalog.ts` over operasjoner og MCP-verktøy med modulbryter, les/skriv-omfang og bekreftelseskrav.",
+      "chapterId": "06-dashboards-workshop-mcp",
+      "related": [
+        "mcp",
+        "approval-gate"
+      ]
+    },
+    {
+      "id": "approval-gate",
+      "term": "Godkjenningsport",
+      "definition": "Menneskelig bekreftelseskø i `/approvals` som sikrer at maskiner, MCP og automasjoner aldri kan selvgodkjenne skrivende handlinger merket `confirm: true`.",
+      "chapterId": "06-dashboards-workshop-mcp",
+      "related": [
+        "operation-catalog",
+        "read-only-mode"
+      ]
+    },
+    {
+      "id": "workshop-sandbox",
+      "term": "Workshop-sandkasse",
+      "definition": "Opphavsløs `iframe`-isolasjon uten `allow-same-origin` og med streng CSP `connect-src 'none'`, der egne blokker kun henter data gjennom en kontrollert `postMessage`-bro.",
+      "chapterId": "06-dashboards-workshop-mcp",
+      "related": [
+        "pdf-isolation"
+      ]
+    },
+    {
+      "id": "pdf-isolation",
+      "term": "Nettverksisolert PDF-renderer",
+      "definition": "Valgfri lokal Chromium-utskrift i `PULSE/lib/pdf-renderer.ts` med lokal asset-inlining som `data:`-URI, per-render CSP-nonce, 2-slots semafor og `--host-resolver-rules=MAP * ~NOTFOUND`.",
+      "chapterId": "06-dashboards-workshop-mcp",
+      "related": [
+        "workshop-sandbox"
+      ]
+    },
+    {
+      "id": "sha256-fingerprint",
+      "term": "SHA-256 kildefingeravtrykk",
+      "definition": "Deterministisk innholdshash per dokumentasjonskapittel beregnet over sorterte kildefiler og lagret i `DOCUMENTATION/portal/state.json` for å avsløre avvik mellom kode og tekst.",
+      "chapterId": "07-operations-backup-ci",
+      "related": [
+        "freshness-summary",
+        "public-repo-guard"
+      ]
+    },
+    {
+      "id": "ops-events",
+      "term": "Driftshendelser",
+      "definition": "Sentral sanert aktivitetslogg i `ops.sqlite` med automatisk rekursiv redaksjon av nøkler, tokens, cookies og spørrestrenger.",
+      "chapterId": "07-operations-backup-ci",
+      "related": [
+        "rate-limit"
+      ]
+    },
+    {
+      "id": "public-repo-guard",
+      "term": "PublicRepoGuard",
+      "definition": "Deterministisk sikkerhets- og designkontroll i `TOOLS/PublicRepoGuard.ts` som skanner sporede filer for hemmeligheter, private blokklister, uønsket attribusjon og designbrudd.",
+      "chapterId": "07-operations-backup-ci",
+      "related": [
+        "sha256-fingerprint"
+      ]
+    }
+  ]
+}

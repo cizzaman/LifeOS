@@ -27,46 +27,50 @@ export interface ChartColors {
   surface: string;
 }
 
-/** Canvas can't read CSS vars per stroke, so every token is resolved live off document state. */
-function readToken(name: string, fallback: string): string {
-  const css = typeof window !== "undefined" ? getComputedStyle(document.documentElement) : null;
-  return css?.getPropertyValue(name).trim() || fallback;
+/** Canvas cannot read CSS variables per stroke, so every token is resolved live off document state. */
+function readToken(name: string, fallbackToken = "--ink"): string {
+  if (typeof window === "undefined") return "currentColor";
+  const css = getComputedStyle(document.documentElement);
+  const direct = css.getPropertyValue(name).trim();
+  if (direct) return direct;
+  const secondary = css.getPropertyValue(fallbackToken).trim();
+  return secondary || "currentColor";
 }
 
 export function chartColorsFromTokens(): ChartColors {
   return {
-    primary: readToken("--accent-blue", "#3fb2c9"),
-    axis: readToken("--line-3", "#3a3a3a"),
-    grid: readToken("--line-1", "#1f1f1f"),
-    text: readToken("--ink-3", "#6b7d89"),
-    label: readToken("--ink-2", "#98a8b3"),
-    ink: readToken("--ink-1", "#f0e8d8"),
-    surface: readToken("--surface-1", "#111111"),
+    primary: readToken("--viz-1", "--primary"),
+    axis: readToken("--border-strong", "--border"),
+    grid: readToken("--chart-grid", "--line-1"),
+    text: readToken("--chart-axis", "--ink-3"),
+    label: readToken("--ink-2", "--muted"),
+    ink: readToken("--ink-1", "--ink"),
+    surface: readToken("--surface-subtle", "--surface"),
   };
 }
 
 // ─── Agent Color Map — the one data colour per agent (canvas key + legend pill) ───
 
-const AGENT_COLOR_TOKENS: Record<string, { token: string; fallback: string }> = {
-  pentester: { token: "--data-red", fallback: "#f87171" },
-  engineer: { token: "--accent-blue", fallback: "#3fb2c9" },
-  designer: { token: "--data-violet", fallback: "#a78bfa" },
-  architect: { token: "--data-violet", fallback: "#a78bfa" },
-  intern: { token: "--accent-blue", fallback: "#3fb2c9" },
-  artist: { token: "--accent-blue", fallback: "#3fb2c9" },
-  "perplexity-researcher": { token: "--data-amber", fallback: "#f5c451" },
-  "claude-researcher": { token: "--data-amber", fallback: "#f5c451" },
-  "gemini-researcher": { token: "--data-amber", fallback: "#f5c451" },
-  main: { token: "--accent-blue", fallback: "#3fb2c9" },
-  da: { token: "--accent-blue", fallback: "#3fb2c9" },
-  pai: { token: "--accent-blue", fallback: "#3fb2c9" },
-  "claude-code": { token: "--accent-blue", fallback: "#3fb2c9" },
+const AGENT_COLOR_TOKENS: Record<string, string> = {
+  pentester: "--viz-5",
+  engineer: "--viz-1",
+  designer: "--viz-4",
+  architect: "--viz-4",
+  intern: "--viz-2",
+  artist: "--viz-7",
+  "perplexity-researcher": "--viz-3",
+  "claude-researcher": "--viz-3",
+  "gemini-researcher": "--viz-3",
+  main: "--viz-1",
+  da: "--viz-1",
+  pai: "--viz-1",
+  "claude-code": "--viz-1",
 };
 
 /** Resolved fresh on every call — draw loops and per-render lookups always get the live theme's colour. */
 export function agentColor(name: string): string {
-  const entry = AGENT_COLOR_TOKENS[name.split(":")[0].toLowerCase()];
-  return readToken(entry?.token ?? "--accent-blue", entry?.fallback ?? "#3fb2c9");
+  const token = AGENT_COLOR_TOKENS[name.split(":")[0].toLowerCase()] ?? "--viz-1";
+  return readToken(token, "--primary");
 }
 
 const EVENT_TYPE_LABELS: Record<string, string> = {
@@ -82,7 +86,7 @@ const EVENT_TYPE_LABELS: Record<string, string> = {
   Completed: "Completed",
 };
 
-const LABEL_FONT = '400 10px "Fira Code", ui-monospace, monospace';
+const LABEL_FONT = '400 12px "Fira Code", ui-monospace, monospace';
 
 // ─── Renderer Class ───
 
@@ -128,7 +132,7 @@ export class ChartRenderer {
     preferredX: number,
     labelWidth: number
   ): { x: number; y: number } | null {
-    const LABEL_HEIGHT = 32;
+    const LABEL_HEIGHT = 34;
     const MIN_SPACING = 6;
     const MAX_H_OFFSET = 80;
     const H_STEP = 20;
@@ -329,7 +333,7 @@ export class ChartRenderer {
       const textW = widths.reduce((sum, w) => sum + w, 0) + sepW * Math.max(0, segments.length - 1);
       const padding = 9;
       const bgWidth = padding * 2 + KEY + KEY_GAP + textW;
-      const bgHeight = 24;
+      const bgHeight = 26;
 
       const centerX = x + barWidth / 2;
       const preferredBgX = centerX - bgWidth / 2;

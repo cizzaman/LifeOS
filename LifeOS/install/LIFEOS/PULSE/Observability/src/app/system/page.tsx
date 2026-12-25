@@ -5,10 +5,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import MarkdownRenderer from "@/components/wiki/MarkdownRenderer";
 import WikiMeta from "@/components/wiki/WikiMeta";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Network } from "lucide-react";
 import Link from "next/link";
 import { wikiPageUrl } from "@/lib/wiki-links";
-import { PageShell, PageHeader, Panel, PanelHeader, StatTile, Pill } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  StatTile,
+  Pill,
+  ColumnTip,
+} from "@/components/ui/chrome";
 
 interface WikiPage {
   slug: string;
@@ -66,60 +74,149 @@ interface BookmarkDetail {
 
 const pageLink = wikiPageUrl;
 
+function formatQuality(score: number | null | undefined): string {
+  if (score === undefined || score === null) return "—";
+  return score <= 1 ? `${Math.round(score * 100)}%` : `${score}/10`;
+}
+
 // Landing page — shown when no doc/knowledge is selected
 function WikiLanding({ data }: { data: WikiIndex }) {
-  const tiles: Array<{ label: string; count: number }> = [
-    { label: "Total", count: data.stats.totalPages },
-    { label: "System", count: data.stats.totalSystem },
-    { label: "People", count: data.stats.totalPeople },
-    { label: "Companies", count: data.stats.totalCompanies },
-    { label: "Ideas", count: data.stats.totalIdeas },
-    { label: "Books", count: data.stats.totalBooks },
+  const tiles: Array<{ label: string; count: number; tip: string }> = [
+    { label: "Total", count: data.stats.totalPages, tip: "All indexed system documentation and knowledge archive entries." },
+    { label: "System", count: data.stats.totalSystem, tip: "Core LifeOS documentation and operational guides." },
+    { label: "People", count: data.stats.totalPeople, tip: "Personal knowledge notes about individuals and contacts." },
+    { label: "Companies", count: data.stats.totalCompanies, tip: "Organizations and companies tracked in your knowledge archive." },
+    { label: "Ideas", count: data.stats.totalIdeas, tip: "Concepts, mental models, and research notes." },
+    { label: "Books", count: data.stats.totalBooks, tip: "Book notes, highlights, and reading summaries." },
   ];
 
   return (
-    <PageShell>
-      <PageHeader
-        title="System"
-        subtitle="System documentation & knowledge archive"
-      />
-
-      {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-        {tiles.map((t) => (
-          <StatTile key={t.label} label={t.label} value={t.count} />
-        ))}
-      </div>
-
-      {/* Recent changes */}
-      <Panel>
-        <PanelHeader title="Recent Changes" />
-        <div className="flex flex-col">
-          {data.recentChanges.slice(0, 20).map((page) => (
+    <div className="h-full overflow-y-auto p-6 max-sm:p-4">
+      <PageShell>
+        <PageHeader
+          art="system"
+          title="System"
+          subtitle="Browse system documentation, notes, and your personal knowledge archive."
+          help="System docs remain readable in Observer mode while personal knowledge notes and bookmarks are masked."
+          techTitle="System Wiki & Knowledge Archive"
+          techEyebrow="Knowledge Index"
+          techSections={[
+            {
+              heading: "Indexed Collections",
+              body: "Combines LifeOS system documentation with your personal knowledge archive (People, Companies, Ideas, Books, and Bookmarks).",
+            },
+            {
+              heading: "Observer Privacy",
+              body: "System documentation stays visible in Observer mode; personal knowledge notes and bookmarks carry data-sensitive masking.",
+            },
+            {
+              heading: "API Surface",
+              body: "Served live from local markdown files and metadata indices.",
+              mono: "GET /api/wiki\nGET /api/wiki/doc/:slug\nGET /api/wiki/knowledge/:category/:slug\nGET /api/wiki/bookmark/:slug",
+            },
+          ]}
+          actions={
             <Link
-              key={page.slug + page.category}
-              href={pageLink(page.category, page.slug)}
-              className="flex items-baseline gap-3 py-2 group"
+              href="/memory/graph"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] bg-transparent mono text-[12px] uppercase tracking-[0.06em] text-ink-2 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] hover:text-ink-1 transition-colors"
             >
-              {/* Knowledge-archive entries (people, companies, ideas…) are personal;
-                  system docs stay readable in Observer mode. */}
-              <span
-                className="min-w-0 break-words text-[13px] text-ink-2 group-hover:text-ink-1 transition-colors"
-                data-sensitive={page.category !== "system-doc" ? "" : undefined}
-              >
-                {page.title}
-              </span>
-              <span className="ml-auto mono text-[11px] text-ink-3 shrink-0">
-                {new Date(page.lastModified).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-              </span>
-              {page.quality != null && (
-                <span className="mono text-[11px] text-ink-3 shrink-0">Q{page.quality}</span>
-              )}
+              <Network className="w-3.5 h-3.5" strokeWidth={1.5} />
+              <span>Knowledge Graph</span>
             </Link>
+          }
+        />
+
+        {/* Forwarding info banner to canonical routes */}
+        <Panel className="p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="label-caps text-ink-3 mb-0.5">Legacy index route</div>
+            <p className="text-[13px] text-ink-2 break-words">
+              Direct links with <span className="mono text-[12px] text-ink-1">?doc=</span>,{" "}
+              <span className="mono text-[12px] text-ink-1">?knowledge=</span>, and{" "}
+              <span className="mono text-[12px] text-ink-1">?bookmark=</span> continue to work here. For day-to-day browsing, use the canonical Documentation and Knowledge Graph pages.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Link
+              href="/docs"
+              className="inline-flex items-center px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] mono text-[12px] text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] transition-colors"
+            >
+              Open /docs →
+            </Link>
+            <Link
+              href="/memory/graph"
+              className="inline-flex items-center px-3 py-1.5 rounded-[10px] border border-[color:var(--border)] mono text-[12px] text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] transition-colors"
+            >
+              Open /memory/graph →
+            </Link>
+          </div>
+        </Panel>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+          {tiles.map((t) => (
+            <StatTile key={t.label} label={t.label} value={t.count} tip={t.tip} />
           ))}
         </div>
-      </Panel>
-    </PageShell>
+
+        {/* Recent changes */}
+        <Panel className="p-0 overflow-hidden">
+          <div className="px-5 pt-4 pb-2">
+            <PanelHeader title="Recent Changes" meta={`latest ${Math.min(data.recentChanges.length, 20)}`} className="mb-1" />
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-line-2">
+                  <th className="py-2.5 px-5">
+                    <ColumnTip label="Page" tip="Document or knowledge note title. Click to open." />
+                  </th>
+                  <th className="py-2.5 px-4">
+                    <ColumnTip label="Category" tip="Collection this page belongs to (system-doc, person, company, idea, book)." />
+                  </th>
+                  <th className="py-2.5 px-4 text-right">
+                    <ColumnTip label="Updated" tip="Date the underlying markdown file was last modified." align="right" />
+                  </th>
+                  <th className="py-2.5 px-5 text-right">
+                    <ColumnTip label="Quality" tip="Optional frontmatter quality rating (Q1–Q5) when scored." align="right" />
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-1">
+                {data.recentChanges.slice(0, 20).map((page) => (
+                  <tr
+                    key={page.slug + page.category}
+                    className="hover:bg-[color:var(--surface-3)] transition-colors"
+                  >
+                    <td className="py-2.5 px-5">
+                      <Link
+                        href={pageLink(page.category, page.slug)}
+                        className="text-[13px] text-ink-1 hover:text-[color:var(--primary)] transition-colors break-words"
+                        data-sensitive={page.category !== "system-doc" ? "" : undefined}
+                      >
+                        {page.title}
+                      </Link>
+                    </td>
+                    <td className="py-2.5 px-4 whitespace-nowrap">
+                      <Pill>{page.category}</Pill>
+                    </td>
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap mono text-[12px] text-ink-3">
+                      {new Date(page.lastModified).toLocaleDateString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </td>
+                    <td className="py-2.5 px-5 text-right whitespace-nowrap mono text-[12px] text-ink-3">
+                      {formatQuality(page.quality)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
+      </PageShell>
+    </div>
   );
 }
 
@@ -149,89 +246,91 @@ function DocViewer({ detail }: { detail: PageDetail }) {
 // Bookmark viewer — shown when a bookmark is selected
 function BookmarkViewer({ detail }: { detail: BookmarkDetail }) {
   return (
-    <PageShell className="max-w-3xl">
-      {/* Header */}
-      <div>
-        <div className="flex items-center gap-3 mb-2">
-          <span className="label-caps">Bookmark</span>
-          {detail.favorite && <span className="label-caps text-ink-3">Favorite</span>}
+    <div className="h-full overflow-y-auto p-6 max-sm:p-4">
+      <PageShell className="max-w-3xl">
+        {/* Header */}
+        <div>
+          <div className="flex items-center gap-3 mb-2">
+            <span className="label-caps">Bookmark</span>
+            {detail.favorite && <span className="label-caps text-ink-3">Favorite</span>}
+          </div>
+          <h1 className="text-ink-1 break-words">{detail.title}</h1>
         </div>
-        <h1 className="text-ink-1 break-words">{detail.title}</h1>
-      </div>
 
-      {/* URL */}
-      {detail.url && (
-        <a
-          href={detail.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-2 mono text-[12px] text-ink-2 hover:text-ink-1 transition-colors break-all"
-        >
-          <ExternalLink className="w-3.5 h-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
-          {detail.url}
-        </a>
-      )}
+        {/* URL */}
+        {detail.url && (
+          <a
+            href={detail.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 mono text-[12px] text-ink-2 hover:text-ink-1 transition-colors break-all"
+          >
+            <ExternalLink className="w-3.5 h-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
+            {detail.url}
+          </a>
+        )}
 
-      {/* Cover image */}
-      {detail.cover && (
-        <div className="rounded-[10px] overflow-hidden border border-line-3">
-          <img
-            src={detail.cover}
-            alt={detail.title}
-            className="w-full max-h-64 object-cover"
-            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-          />
-        </div>
-      )}
-
-      {/* Excerpt */}
-      {detail.excerpt && (
-        <Panel className="p-4">
-          <div className="label-caps mb-2">Excerpt</div>
-          <p className="text-[13px] text-ink-2 leading-relaxed">
-            {detail.excerpt}
-          </p>
-        </Panel>
-      )}
-
-      {/* Note */}
-      {detail.note && (
-        <Panel className="p-4">
-          <div className="label-caps mb-2">Note</div>
-          <p className="text-[13px] text-ink-2 leading-relaxed whitespace-pre-wrap">
-            {detail.note}
-          </p>
-        </Panel>
-      )}
-
-      {/* Metadata */}
-      <div className="grid grid-cols-2 gap-4 text-[13px]">
-        {detail.folder && (
-          <div>
-            <span className="label-caps text-ink-3">Folder</span>
-            <p className="text-ink-2 mt-0.5">{detail.folder}</p>
+        {/* Cover image */}
+        {detail.cover && (
+          <div className="rounded-[10px] overflow-hidden border border-line-3">
+            <img
+              src={detail.cover}
+              alt={detail.title}
+              className="w-full max-h-64 object-cover"
+              onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+            />
           </div>
         )}
-        {detail.created && (
-          <div>
-            <span className="label-caps text-ink-3">Saved</span>
-            <p className="text-ink-2 mt-0.5">
-              {new Date(detail.created).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+
+        {/* Excerpt */}
+        {detail.excerpt && (
+          <Panel className="p-4">
+            <div className="label-caps mb-2">Excerpt</div>
+            <p className="text-[13px] text-ink-2 leading-relaxed">
+              {detail.excerpt}
             </p>
-          </div>
+          </Panel>
         )}
-        {detail.tags.length > 0 && (
-          <div className="col-span-2">
-            <span className="label-caps text-ink-3">Tags</span>
-            <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-1">
-              {detail.tags.map((tag) => (
-                <Pill key={tag} dim="neutral">{tag}</Pill>
-              ))}
+
+        {/* Note */}
+        {detail.note && (
+          <Panel className="p-4">
+            <div className="label-caps mb-2">Note</div>
+            <p className="text-[13px] text-ink-2 leading-relaxed whitespace-pre-wrap">
+              {detail.note}
+            </p>
+          </Panel>
+        )}
+
+        {/* Metadata */}
+        <div className="grid grid-cols-2 gap-4 text-[13px]">
+          {detail.folder && (
+            <div>
+              <span className="label-caps text-ink-3">Folder</span>
+              <p className="text-ink-2 mt-0.5">{detail.folder}</p>
             </div>
-          </div>
-        )}
-      </div>
-    </PageShell>
+          )}
+          {detail.created && (
+            <div>
+              <span className="label-caps text-ink-3">Saved</span>
+              <p className="text-ink-2 mt-0.5">
+                {new Date(detail.created).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}
+              </p>
+            </div>
+          )}
+          {detail.tags.length > 0 && (
+            <div className="col-span-2">
+              <span className="label-caps text-ink-3">Tags</span>
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-1">
+                {detail.tags.map((tag) => (
+                  <Pill key={tag} dim="neutral">{tag}</Pill>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </PageShell>
+    </div>
   );
 }
 
@@ -247,7 +346,6 @@ function LifeosPageInner() {
   const isViewingBookmark = !!bookmarkSlug;
   const isViewing = isViewingDoc || isViewingKnowledge || isViewingBookmark;
 
-  // Fetch wiki index (for landing page)
   const { data: indexData } = useQuery<WikiIndex>({
     queryKey: ["wiki-index"],
     queryFn: async () => {
@@ -259,7 +357,6 @@ function LifeosPageInner() {
     enabled: !isViewing,
   });
 
-  // Fetch individual doc
   const { data: docDetail, isError: docError, error: docErr } = useQuery<PageDetail>({
     queryKey: ["wiki-doc", docSlug],
     queryFn: async () => {
@@ -271,7 +368,6 @@ function LifeosPageInner() {
     retry: false,
   });
 
-  // Fetch individual knowledge note
   const { data: knowledgeDetail, isError: knowledgeError, error: knowledgeErr } = useQuery<PageDetail>({
     queryKey: ["wiki-knowledge", knowledgeCategory, knowledgeSlug],
     queryFn: async () => {
@@ -283,7 +379,6 @@ function LifeosPageInner() {
     retry: false,
   });
 
-  // Fetch individual bookmark
   const { data: bookmarkDetail, isError: bookmarkError, error: bookmarkErr } = useQuery<BookmarkDetail>({
     queryKey: ["wiki-bookmark", bookmarkSlug],
     queryFn: async () => {
@@ -304,7 +399,6 @@ function LifeosPageInner() {
     "Unknown error";
 
   if (isViewingBookmark && bookmarkDetail) {
-    // Bookmarks carry the principal's own notes — Observer mode blurs them.
     return (
       <div data-sensitive>
         <BookmarkViewer detail={bookmarkDetail} />
@@ -320,7 +414,6 @@ function LifeosPageInner() {
     return <WikiLanding data={indexData} />;
   }
 
-  // Error state — fetch failed (e.g. 404 for an unknown slug)
   if (isViewing && fetchError) {
     const requestedSlug = docSlug || knowledgeSlug || bookmarkSlug || "";
     return (
@@ -338,10 +431,9 @@ function LifeosPageInner() {
     );
   }
 
-  // Loading state
   return (
     <div className="flex items-center justify-center h-full">
-      <div className="text-[13px] text-ink-3">Loading...</div>
+      <div className="text-[13px] text-ink-3">Loading…</div>
     </div>
   );
 }
@@ -351,7 +443,7 @@ export default function LifeosPage() {
     <Suspense
       fallback={
         <div className="flex items-center justify-center h-full">
-          <div className="text-[13px] text-ink-3">Loading...</div>
+          <div className="text-[13px] text-ink-3">Loading…</div>
         </div>
       }
     >

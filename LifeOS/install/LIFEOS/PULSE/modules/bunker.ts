@@ -45,6 +45,11 @@ let refreshInFlight = false;
 const REFRESH_TIMEOUT_MS = 4 * 60_000;
 
 async function refresh(): Promise<{ ok: boolean; reason?: string }> {
+  // The public install has no Bunker implementation. Spawning `bun` against a
+  // missing file failed every 5 minutes, so check first and stay quiet: start()
+  // has already said once that it is missing. Checked per call, so an install
+  // that adds Bunker later starts scanning on the next tick without a restart.
+  if (!bunkerAvailable()) return { ok: false, reason: "bunker not installed" };
   if (refreshInFlight) return { ok: false, reason: "refresh already in flight" };
   refreshInFlight = true;
   try {
@@ -70,20 +75,23 @@ async function refresh(): Promise<{ ok: boolean; reason?: string }> {
 }
 
 export async function start(): Promise<void> {
-  console.log(`[${MODULE}] Starting...`);
   state.running = true;
   state.startedAt = new Date();
-  // Fire-and-forget: a full scan can take minutes and module start gates the
-  // HTTP server coming up. The tab renders "first scan pending" until it lands.
-  refresh().then((r) => {
-    if (!r.ok) console.warn(`[${MODULE}] initial refresh failed: ${r.reason}`);
-  });
   // 5-min cadence, matching the launchd monitor. 60s meant a near-continuous
   // probe storm across every registered app for a display surface.
   state.pollHandle = setInterval(() => {
     refresh().catch((err) => console.error(`[${MODULE}] poll error: ${err}`));
   }, 300_000);
+  if (!bunkerAvailable()) {
+    console.log(`[${MODULE}] Not installed (${BUNKER_BIN} missing), skipping scans`);
+    return;
+  }
   console.log(`[${MODULE}] Polling ${BUNKER_BIN} every 300s (async)`);
+  // Fire-and-forget: a full scan can take minutes and module start gates the
+  // HTTP server coming up. The tab renders "first scan pending" until it lands.
+  refresh().then((r) => {
+    if (!r.ok) console.warn(`[${MODULE}] initial refresh failed: ${r.reason}`);
+  });
 }
 
 export async function stop(): Promise<void> {

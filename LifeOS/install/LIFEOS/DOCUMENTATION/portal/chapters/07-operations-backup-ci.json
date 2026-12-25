@@ -1,0 +1,102 @@
+{
+  "id": "07-operations-backup-ci",
+  "number": "07",
+  "partId": "drift-kvalitet",
+  "title": "Drift, planlagte jobber, fingeravtrykk og CI",
+  "summary": "Hvordan planlagte jobber, sanert trafikk- og driftslogging, innholdsbaserte SHA-256 kildefingeravtrykk og lekkasjevakt holder LifeOS pålitelig over tid.",
+  "sources": [
+    "LifeOS/install/LIFEOS/PULSE/modules/jobs.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/scheduled.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/traffic.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/ops-events.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/ops-events.ts",
+    "LifeOS/install/LIFEOS/TOOLS/Backup.ts",
+    "LifeOS/install/LIFEOS/TOOLS/PruneRuntime.ts",
+    "LifeOS/install/LIFEOS/TOOLS/Readiness.ts",
+    "LifeOS/install/LIFEOS/TOOLS/RouteAudit.ts",
+    "LifeOS/install/LIFEOS/TOOLS/PublicRepoGuard.ts",
+    "LifeOS/install/LIFEOS/TOOLS/DocsPortalLib.ts",
+    "LifeOS/install/LIFEOS/TOOLS/DocsPortal.ts"
+  ],
+  "pages": [
+    "/jobs",
+    "/traffic",
+    "/services",
+    "/upgrades",
+    "/skills",
+    "/hooks"
+  ],
+  "sections": [
+    {
+      "id": "unified-jobs",
+      "heading": "Samlet oversikt over planlagte jobber",
+      "body": "Modulene `scheduled.ts` og `jobs.ts` samler Pulse-cron fra `PULSE.toml` og `PULSE.user.toml`, Linux `systemd --user`-timere, macOS `launchd`, Arbol og Hermes i én felles tidsplan. Kjørehistorikken lagres i `ops.sqlite` med 30 dagers retensjon og sanerte sammendrag uten hemmeligheter."
+    },
+    {
+      "id": "privacy-telemetry",
+      "heading": "Sanerte driftshendelser og personvernvennlig trafikk",
+      "body": "`ops-events.ts` lagrer driftshendelser med automatisk redaksjon av følsomme felter og spørrestrenger. `traffic.ts` registrerer ruter, statuskoder og MCP-verktøynavn med roterende døgn-HMAC uten IP-adresser, cookies eller argumenter, slik at trege kall og feilruter kan følges opp uten sporing."
+    },
+    {
+      "id": "fingerprints-and-guards",
+      "heading": "SHA-256 kildefingeravtrykk og offentlig lekkasjevakt",
+      "body": "`DocsPortalLib.ts` beregner deterministiske SHA-256 fingeravtrykk over kildefilene bak hvert dokumentasjonskapittel og sammenligner dem med `DOCUMENTATION/portal/state.json`. Kommandoene `status`, `stamp` og `check --strict` i `TOOLS/DocsPortal.ts` avdekker dokumentasjonsdrift til null kroner, mens `TOOLS/PublicRepoGuard.ts` stopper hemmeligheter, private blokklister og designbrudd før publisering."
+    }
+  ],
+  "rules": [
+    {
+      "id": "ops-user-toml-only",
+      "title": "Tidsplanendringer skrives bare til brukerfilen",
+      "detail": "Overstyring av cron-tidspunkt via API oppdaterer kun `PULSE.user.toml` og endrer aldri den offentlige malen `PULSE.toml`."
+    },
+    {
+      "id": "ops-stamp-in-git",
+      "title": "Stempling krever git-sjekkut",
+      "detail": "`DocsPortal.ts stamp` nekter å oppdatere `state.json` utenfor et git-repo, slik at fingeravtrykk alltid knyttes til en gyldig commit."
+    },
+    {
+      "id": "ops-public-guard",
+      "title": "Automatisk kontroll før utgivelse",
+      "detail": "Testsuite, `PublicRepoGuard.ts`, designkontroll og `DocsPortal.ts check --strict` kjøres lokalt og på egen CI-runner uten betalte skyminutter."
+    }
+  ],
+  "code": [
+    {
+      "label": "Planlagte jobber og historikk",
+      "path": "LifeOS/install/LIFEOS/PULSE/modules/jobs.ts",
+      "note": "Beregner 24-timers døgnminutter, kjørehistorikk i `job_runs` og trygg overstyring i `PULSE.user.toml`."
+    },
+    {
+      "label": "Personvernvennlig trafikktelemetri",
+      "path": "LifeOS/install/LIFEOS/PULSE/modules/traffic.ts",
+      "note": "Asynkron trafikk- og MCP-statistikk med roterende døgn-HMAC uten IP eller spørrestreng."
+    },
+    {
+      "label": "Offentlig lekkasje- og designvakt",
+      "path": "LifeOS/install/LIFEOS/TOOLS/PublicRepoGuard.ts",
+      "note": "Skanner repoet for nøkler, private mønstre, uønsket attribusjon, `truncate` og tunge fonter."
+    },
+    {
+      "label": "Dokumentasjons-CLI",
+      "path": "LifeOS/install/LIFEOS/TOOLS/DocsPortal.ts",
+      "note": "Kommandolinjeverktøy for `status`, `stamp` og `check --strict` over kapittelfingeravtrykk."
+    }
+  ],
+  "docs": [
+    "Services__BackgroundServices",
+    "Testing__TestingDoctrine",
+    "Tools__CliFirstArchitecture",
+    "Ledger__LedgerSystem"
+  ],
+  "terms": [
+    "sha256-fingerprint",
+    "ops-events",
+    "public-repo-guard",
+    "sqlite-wal"
+  ],
+  "figure": {
+    "kind": "day",
+    "id": "scheduled-day-line",
+    "caption": "24-timers døgnlinje for planlagte jobber i LifeOS matet direkte fra Vedlegg B."
+  }
+}

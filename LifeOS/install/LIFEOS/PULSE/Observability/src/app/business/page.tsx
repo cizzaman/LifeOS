@@ -16,6 +16,9 @@ import {
   PanelHeader,
   StatTile,
   Marker,
+  ColumnTip,
+  InfoTip,
+  type TechDetailSection,
 } from "@/components/ui/chrome";
 
 interface BusinessData {
@@ -85,13 +88,35 @@ function parseProducts(md?: string): ProductRow[] {
   return out.sort((a, b) => b.revenue - a.revenue);
 }
 
-const AXIS_TICK = { fill: "var(--ink-3)", fontSize: 10, fontFamily: "var(--font-mono)" };
+const AXIS_TICK = { fill: "var(--ink-3)", fontSize: 12, fontFamily: "var(--font-mono)" };
+
+const BUSINESS_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Revenue Parsing",
+    body: "Reads your latest revenue report markdown to extract headline deal KPIs and per-product revenue tables automatically.",
+    mono: "GET /api/life/business\n~/.claude/LIFEOS/USER/BUSINESS/",
+  },
+  {
+    heading: "Privacy",
+    body: "Revenue totals, product breakdowns, and company notes are tagged data-sensitive so Observer Mode blurs them during screen sharing.",
+  },
+];
 
 function RevenueByProduct({ products }: { products: ProductRow[] }) {
   if (products.length === 0) return null;
+  const hasAvgPrice = products.some((p) => Boolean(p.avgPrice));
   return (
     <Panel>
-      <PanelHeader title="Revenue by Product" />
+      <PanelHeader
+        title="Revenue by Product"
+        actions={
+          <InfoTip
+            size="sm"
+            title="Revenue by Product"
+            text="Gross revenue ranked by product or service line from your latest revenue report."
+          />
+        }
+      />
       <div data-sensitive style={{ height: 240 }}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={products} layout="vertical" margin={{ left: 20, right: 60 }}>
@@ -117,32 +142,63 @@ function RevenueByProduct({ products }: { products: ProductRow[] }) {
                 border: "1px solid var(--line-3)",
                 borderRadius: 10,
                 fontFamily: "var(--font-mono)",
-                fontSize: 11,
+                fontSize: 12,
                 color: "var(--ink-1)",
               }}
               formatter={(v: number) => [`$${v.toLocaleString()}`, "Revenue"]}
             />
             <Bar
               dataKey="revenue"
-              fill="var(--accent-blue)"
-              fillOpacity={0.12}
-              stroke="var(--accent-blue)"
-              strokeWidth={1}
+              fill="var(--viz-1)"
+              fillOpacity={0.14}
+              stroke="var(--viz-1)"
+              strokeWidth={1.5}
             />
           </BarChart>
         </ResponsiveContainer>
       </div>
       <div
-        className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 pt-4 border-t border-line-2"
+        className="mt-4 pt-4 border-t border-line-2 overflow-x-auto"
         data-sensitive
       >
-        {products.map((p) => (
-          <div key={p.product} className="flex items-baseline gap-3 text-xs">
-            <span className="flex-1 min-w-0 break-words text-ink-2">{p.product}</span>
-            <span className="mono text-ink-1">{p.pct}</span>
-            <span className="mono text-ink-3">{p.deals}</span>
-          </div>
-        ))}
+        <table className="w-full" style={{ borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th className="text-left px-2 py-2 border-b border-line-2">
+                <ColumnTip label="Product" tip="Product or service line from the latest revenue breakdown." />
+              </th>
+              <th className="text-right px-2 py-2 border-b border-line-2">
+                <ColumnTip label="Revenue" align="right" tip="Gross revenue attributed to this product line." />
+              </th>
+              <th className="text-right px-2 py-2 border-b border-line-2">
+                <ColumnTip label="Share" align="right" tip="Percentage of total period revenue contributed by this product." />
+              </th>
+              <th className="text-right px-2 py-2 border-b border-line-2">
+                <ColumnTip label="Deals" align="right" tip="Count of closed deals or units sold for this product." />
+              </th>
+              {hasAvgPrice && (
+                <th className="text-right px-2 py-2 border-b border-line-2">
+                  <ColumnTip label="Avg Price" align="right" tip="Average realized price per deal for this product." />
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {products.map((p) => (
+              <tr key={p.product}>
+                <td className="px-2 py-2 border-b border-line-1 text-ink-1">{p.product}</td>
+                <td className="px-2 py-2 border-b border-line-1 text-right mono text-ink-1">
+                  ${p.revenue.toLocaleString()}
+                </td>
+                <td className="px-2 py-2 border-b border-line-1 text-right mono text-ink-2">{p.pct || "—"}</td>
+                <td className="px-2 py-2 border-b border-line-1 text-right mono text-ink-2">{p.deals || "—"}</td>
+                {hasAvgPrice && (
+                  <td className="px-2 py-2 border-b border-line-1 text-right mono text-ink-2">{p.avgPrice || "—"}</td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </Panel>
   );
@@ -176,6 +232,14 @@ export default function BusinessPage() {
   if (error) {
     return (
       <PageShell>
+        <PageHeader
+          title="Business"
+          art="business"
+          subtitle="Revenue performance, product mix, and company context."
+          help="Summarizes your latest revenue report, product-level breakdown, and strategic business notes."
+          techEyebrow="Business Context"
+          techSections={BUSINESS_TECH_SECTIONS}
+        />
         <Panel>
           <h2 className="flex items-center gap-2 text-[15px] text-ink-1">
             <Marker dim="err" /> Failed to load business
@@ -185,7 +249,21 @@ export default function BusinessPage() {
       </PageShell>
     );
   }
-  if (!data) return <div className="p-8 text-sm text-ink-2">Loading Business...</div>;
+  if (!data) {
+    return (
+      <PageShell>
+        <PageHeader
+          title="Business"
+          art="business"
+          subtitle="Revenue performance, product mix, and company context."
+          help="Summarizes your latest revenue report, product-level breakdown, and strategic business notes."
+          techEyebrow="Business Context"
+          techSections={BUSINESS_TECH_SECTIONS}
+        />
+        <div className="text-sm text-ink-2">Loading Business…</div>
+      </PageShell>
+    );
+  }
 
   const metrics = parseMetrics(data.revenueSummary);
   const products = parseProducts(data.revenueByProduct);
@@ -200,7 +278,11 @@ export default function BusinessPage() {
     <PageShell>
       <PageHeader
         title="Business"
-        subtitle="Revenue streams, customers, deals, pipeline."
+        art="business"
+        subtitle="Revenue performance, product mix, and company context."
+        help="Summarizes your latest revenue report, product-level breakdown, and strategic business notes."
+        techEyebrow="Business Context"
+        techSections={BUSINESS_TECH_SECTIONS}
         actions={
           data.latestRevenueReport ? (
             <span className="text-[12px] text-ink-3 mono">Report: {data.latestRevenueReport}</span>
@@ -220,12 +302,45 @@ export default function BusinessPage() {
       {(metrics.total || metrics.deals) && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4" data-sensitive>
           {metrics.total && (
-            <StatTile label="Latest Revenue" value={metrics.total} />
+            <StatTile
+              dim="money"
+              label="Latest Revenue"
+              value={metrics.total}
+              tip="Total gross revenue recorded in the most recent revenue report."
+            />
           )}
-          {metrics.deals && <StatTile label="Deals Closed" value={metrics.deals} />}
-          {metrics.accounts && <StatTile label="Accounts" value={metrics.accounts} />}
-          {metrics.avgDeal && <StatTile label="Avg Deal" value={metrics.avgDeal} />}
-          {metrics.largest && <StatTile label="Largest" value={metrics.largest} />}
+          {metrics.deals && (
+            <StatTile
+              dim="money"
+              label="Deals Closed"
+              value={metrics.deals}
+              tip="Count of closed deals or orders included in the latest reporting period."
+            />
+          )}
+          {metrics.accounts && (
+            <StatTile
+              dim="money"
+              label="Accounts"
+              value={metrics.accounts}
+              tip="Number of unique customer accounts represented across closed deals."
+            />
+          )}
+          {metrics.avgDeal && (
+            <StatTile
+              dim="money"
+              label="Avg Deal"
+              value={metrics.avgDeal}
+              tip="Mean revenue per closed deal line item."
+            />
+          )}
+          {metrics.largest && (
+            <StatTile
+              dim="money"
+              label="Largest"
+              value={metrics.largest}
+              tip="Highest single-deal value closed in the current reporting period."
+            />
+          )}
         </div>
       )}
 

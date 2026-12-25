@@ -196,9 +196,9 @@ Claude Code supports the following hook events:
 - Emits a `<time-now>` line with weekday, date, time, zone, and a coarse part-of-day label. The harness `currentDate` context is date-only and anchored at session start, so a long session drifts; this recomputes every turn
 - Timezone from `settings.json` `principal.timezone`, falling back to UTC. Fails open — any error is swallowed and the turn proceeds without the line
 
-**ModelRungGuard.hook.ts** — Off-pin session detection (timeout 5s, async)
-- Compares the `model` pin in `settings.json` against the model on the last assistant message in the transcript, and reports when the session is running below the pinned rung
-- Reports only. A hook cannot set the main loop's carrier, so it names the sanctioned move from OPERATIONAL_RULES § Model selection (dispatch MAX-class work up with a tier alias) rather than asking for a `/model` change. Reads a tail of the transcript; no LLM calls; any error exits 0
+**ModelRungGuard.hook.ts** — Model-rung logging (timeout 5s, async)
+- Compares the `model` pin in `settings.json` against the model on the last assistant message in the transcript and appends an on-pin/off-pin record to `MEMORY/OBSERVABILITY/model-rung.jsonl`
+- Log only since 2026-10-24: which model and effort run is the principal's call, so it prints nothing and never tells the session to dispatch elsewhere. Reads a tail of the transcript; no LLM calls; any error exits 0
 
 > **Historical — retired 2026-07-11 (hooks-BPE pass):**
 > - **`TheRouter.hook.ts` retired entirely** (commit `4dd0fbe19`). It owned per-prompt Mode + Tier classification (emitting `MODE: MINIMAL|NATIVE|ALGORITHM | TIER: E1-E5`); that whole scheme was abolished. There is no successor classifier — the model discovers difficulty from the work, and model rungs now live in `LIFEOS/TOOLS/models.ts` + `AgentInvocation.hook.ts`. Its deterministic router libs (`router-deterministic`, `router-classifier`, `RouterShadow`, `ai-speak-patterns`) were deleted with it.
@@ -298,7 +298,7 @@ Each Stop hook is a self-contained `.hook.ts` file that reads stdin via shared `
 - Security validation across write/exec operations (Bash, Write, Edit, MultiEdit) — `PreToolGuard` blocks USER content landing in SYSTEM files, raw email sends, and over-ceiling Tier-2 egress; the native permission denylist covers the rest
 - Context reduction (RTK command rewrite on Bash)
 - Tab state updates on questions
-- Agent execution guardrails — Pulse HTTP route at localhost:31337/hooks/agent-guard
+- Agent spawn counting (no warnings, no injected context) — Pulse HTTP route at localhost:31337/hooks/agent-guard
 - Skill invocation validation — Pulse HTTP route at localhost:31337/hooks/skill-guard
 
 **Current Hooks (per settings.json):**
@@ -322,7 +322,7 @@ Each Stop hook is a self-contained `.hook.ts` file that reads stdin via shared `
 - `Write | Edit | MultiEdit` → `SystemFileGuard.check` (blocks deny-list USER content landing in a SYSTEM file; fail-OPEN)
 - `Bash` → `CommunicationSkillGuard.check` (blocks raw email send; fail-OPEN), then `EgressClassGuard.check` (blocks over-ceiling Tier-2 egress; fail-CLOSED on a Tier-2-signature call whose classification throws, fail-OPEN otherwise)
 
-Each check is wrapped in its own try/catch so one guard throwing can never suppress the others. `ContextReduction.hook.sh` stays a SEPARATE Bash hook because it REWRITES the command (`updatedInput`) rather than block/allow. `SkillGuard` and `AgentGuard` remain Pulse HTTP routes (`localhost:31337`); AgentGuard also injects a Monitor watchdog reminder for background agents (`run_in_background: true`) — `Tools/AgentWatchdog.ts` watches `tool-activity.jsonl` for silence. `AgentInvocation.hook.ts` captures subagent-start at the `Agent` boundary. See `DOCUMENTATION/Security/README.md` for full architecture.
+Each check is wrapped in its own try/catch so one guard throwing can never suppress the others. `ContextReduction.hook.sh` stays a SEPARATE Bash hook because it REWRITES the command (`updatedInput`) rather than block/allow. `SkillGuard` and `AgentGuard` remain Pulse HTTP routes (`localhost:31337`); AgentGuard only counts agent spawns and injects nothing. `AgentInvocation.hook.ts` captures subagent-start at the `Agent` boundary. See `DOCUMENTATION/Security/README.md` for full architecture.
 
 **What They Do:**
 - `ContextReduction.hook.sh` - Context reduction via [RTK](https://github.com/rtk-ai/rtk). Transparently rewrites Bash commands to `rtk` equivalents for 60-90% token reduction across git, build, test, lint, and package manager output. Runs on the Bash matcher. Meta commands (use directly, not through hook): `rtk gain` (savings analytics), `rtk gain --history` (command history), `rtk discover` (missed opportunities), `rtk proxy <cmd>` (bypass filtering). Note: if `rtk gain` fails, check for name collision with reachingforthejack/rtk (Rust Type Kit).
@@ -1413,12 +1413,12 @@ USER PROMPT SUBMIT (9 hooks, in fire order):
   MemoryTurnStart.hook.ts        ONE memory hook: LoadMemory [via X] + MemoryDeltaSurface [via X] [timeout 8]
   AlgorithmNudge.hook.ts         Algorithm live nudge (skill-routing always-on; principal-message on a live run) [timeout 5, async]
   TimeContext.hook.ts            Live per-turn wall-clock line, tz from settings.json [timeout 5, async]
-  ModelRungGuard.hook.ts         Reports a session running below the settings.json model pin [timeout 5, async]
+  ModelRungGuard.hook.ts         Logs the session's model rung against the settings.json pin; prints nothing [timeout 5, async]
 
 PRE TOOL USE (4 distinct hooks + 2 Pulse HTTP routes):
   ContextReduction.hook.sh       Context reduction via RTK — REWRITES command [Bash]
   Pulse HTTP: skill-guard        Skill invocation validation (Pulse:31337) [Skill]
-  Pulse HTTP: agent-guard        Background watchdog + foreground warn (Pulse:31337) [Agent]
+  Pulse HTTP: agent-guard        Counts agent spawns only (Pulse:31337) [Agent]
   AgentInvocation.hook.ts        subagent_start capture [Agent]
   TabState.hook.ts               Tab teal "awaiting input" [AskUserQuestion]
   PreToolGuard.hook.ts           ONE blocking dispatcher: SystemFileGuard.check [via X] on

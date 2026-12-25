@@ -15,6 +15,8 @@
  *    non-loopback Host by design.
  *  - LIFEOS_PULSE_EXTRA_HOSTS (comma-separated) lets a user allow their own trusted
  *    /etc/hosts aliases that resolve to 127.0.0.1 (e.g. `pai`), so `http://pai:PORT` works.
+ *    A browser sends no Sec-Fetch-Site to such a plain http name, so a yes, a one-time secret
+ *    and read-only mode are refused there: use localhost or https for those.
  *    Opt-in, empty by default, and the port check below still applies. It slightly widens
  *    the rebinding surface to those exact names, so keep it to aliases only you control.
  *
@@ -29,6 +31,12 @@ function extraAllowedHosts(): string[] {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 }
+
+/**
+ * The new view has an address of its own: a second Tailscale Serve port to this same server.
+ * The page picks the view from the port (Observability/src/lib/theme-script.ts, NY_PORT).
+ */
+const NEW_VIEW_PORT = 31338;
 
 export function isLoopbackHostHeader(hostHeader: string | null | undefined, port: number): boolean {
   if (!hostHeader || !hostHeader.trim()) return true; // header-less local CLI — allowed
@@ -57,6 +65,6 @@ export function isLoopbackHostHeader(hostHeader: string | null | undefined, port
   if (!isLoopback) return false;
 
   // If a port is present it must be ours (defence in depth; absent port is fine).
-  if (portPart !== null && parseInt(portPart, 10) !== port) return false;
+  if (portPart !== null && ![port, NEW_VIEW_PORT].includes(parseInt(portPart, 10))) return false;
   return true;
 }

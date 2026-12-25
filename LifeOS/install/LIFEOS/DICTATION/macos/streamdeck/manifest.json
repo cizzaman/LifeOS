@@ -1,0 +1,65 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "LifeOS Dictation",
+  "Version": "1.0.0.0",
+  "Author": "LifeOS",
+  "Description": "Foot pedal triggers for LifeOS desktop dictation with tap/hold semantics and instant Preroll.",
+  "Category": "LifeOS",
+  "SDKVersion": 2,
+  "CodePath": "bin/plugin.sh",
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "13"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "6.4"
+  },
+  "Actions": [
+    {
+      "UUID": "com.lifeos.dictation.pedal",
+      "Name": "Dictate (tap or hold)",
+      "Tooltip": "Tap (<400ms) for monologue without Enter; hold (>=400ms) to paste and press Enter on release.",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Name": "Idle",
+          "Title": "Dictate",
+          "TitleAlignment": "middle"
+        },
+        {
+          "Name": "Recording",
+          "Title": "Listening",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "UUID": "com.lifeos.dictation.new-session",
+      "Name": "New Claude Session (with preroll)",
+      "Tooltip": "Starts DictationPreroll immediately (~30ms) while opening a fresh Claude Code / Herdr session.",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Name": "Ready",
+          "Title": "New Session",
+          "TitleAlignment": "middle"
+        }
+      ]
+    },
+    {
+      "UUID": "com.lifeos.dictation.cancel",
+      "Name": "Cancel Dictation",
+      "Tooltip": "Discards the current recording and preroll buffer cleanly without pasting.",
+      "Controllers": ["Keypad"],
+      "States": [
+        {
+          "Name": "Ready",
+          "Title": "Cancel",
+          "TitleAlignment": "middle"
+        }
+      ]
+    }
+  ]
+}

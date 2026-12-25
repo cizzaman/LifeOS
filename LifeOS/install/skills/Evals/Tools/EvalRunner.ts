@@ -21,11 +21,13 @@
 import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { parse as parseYaml } from 'yaml';
+const parseYaml = (text: string) => Bun.YAML.parse(text);
 import { parseArgs } from 'node:util';
 import { evaluateDeterministic, isModelAssert, type Assertion, type AssertResult } from './Assertions.ts';
 import { judgeAssertion } from './Judge.ts';
-import { inference, type InferenceLevel } from '../../../LIFEOS/TOOLS/Inference.ts';
+import type { InferenceLevel } from '../../../LIFEOS/TOOLS/Inference.ts';
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { inference }: typeof import('../../../LIFEOS/TOOLS/Inference.ts') = await import(join(process.env.HOME ?? homedir(), '.claude/LIFEOS/TOOLS/Inference.ts'));
 
 const CLAUDE_ROOT = join(homedir(), '.claude');
 const RESULTS_DIR = join(CLAUDE_ROOT, 'LIFEOS', 'MEMORY', 'STATE', 'Evals-Results');

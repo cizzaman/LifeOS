@@ -30,33 +30,49 @@ interface KnowledgeGraphProps {
 
 /** DOM-only fallback (the tooltip is real HTML, so it can reference the vars directly). */
 const CATEGORY_CSS_VARS: Record<string, string> = {
-  "system-doc": "var(--data-teal)",
-  person: "var(--data-teal)",
-  company: "var(--data-amber)",
-  idea: "var(--data-violet)",
-  blog: "var(--data-red)",
-  book: "var(--data-red)",
+  "system-doc": "var(--viz-1)",
+  person: "var(--viz-1)",
+  company: "var(--viz-3)",
+  idea: "var(--viz-4)",
+  blog: "var(--viz-8)",
+  book: "var(--viz-5)",
+  research: "var(--viz-2)",
+  isa: "var(--viz-6)",
+  lesson: "var(--viz-7)",
+  wisdom: "var(--primary)",
 };
 
 /** Canvas can't read CSS vars per stroke, so resolve the Pulse tokens (including the
- * category palette) once per theme — the theme-change effect below invalidates the cache. */
+ * viz palette) from computed styles — invalidated automatically on theme changes. */
 function readTokens() {
   const css = typeof window !== "undefined" ? getComputedStyle(document.documentElement) : null;
-  const v = (name: string, fallback: string) => css?.getPropertyValue(name).trim() || fallback;
+  const v = (name: string) => css?.getPropertyValue(name).trim() || "";
+  const ink = v("--ink") || "CanvasText";
+  const muted = v("--muted") || ink;
+  const muted2 = v("--muted-2") || muted;
+  const border = v("--border") || muted2;
+  const borderStrong = v("--border-strong") || border;
+  const primary = v("--primary") || ink;
+  const surface = v("--surface") || "Canvas";
   return {
-    line2: v("--line-2", "#262626"),
-    line3: v("--line-3", "#3a3a3a"),
-    ink1: v("--ink-1", "#f0e8d8"),
-    ink2: v("--ink-2", "#98a8b3"),
-    ink3: v("--ink-3", "#6b7d89"),
-    accent: v("--accent-blue", "#3fb2c9"),
+    surface,
+    line2: border,
+    line3: borderStrong,
+    ink1: ink,
+    ink2: muted,
+    ink3: muted2,
+    accent: primary,
     categoryColors: {
-      "system-doc": v("--data-teal", "#5cc4d8"),
-      person: v("--data-teal", "#5cc4d8"),
-      company: v("--data-amber", "#f5c451"),
-      idea: v("--data-violet", "#a78bfa"),
-      blog: v("--data-red", "#f87171"),
-      book: v("--data-red", "#f87171"),
+      "system-doc": v("--viz-1") || primary,
+      person: v("--viz-1") || primary,
+      company: v("--viz-3") || primary,
+      idea: v("--viz-4") || primary,
+      blog: v("--viz-8") || muted,
+      book: v("--viz-5") || primary,
+      research: v("--viz-2") || primary,
+      isa: v("--viz-6") || primary,
+      lesson: v("--viz-7") || primary,
+      wisdom: primary,
     } as Record<string, string>,
   };
 }
@@ -114,10 +130,24 @@ export default function KnowledgeGraph({ nodes, edges, onNodeClick, hiddenCatego
   }, []);
 
   // Theme switch — drop the cached token read so the next frame re-resolves it, and repaint.
+  // Also observe data-theme / class mutations directly so all 6 themes stay in sync.
   useEffect(() => {
     tokensRef.current = null;
     markDirty();
   }, [theme, markDirty]);
+
+  useEffect(() => {
+    if (typeof MutationObserver === "undefined") return;
+    const observer = new MutationObserver(() => {
+      tokensRef.current = null;
+      markDirty();
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "class"],
+    });
+    return () => observer.disconnect();
+  }, [markDirty]);
 
   const render = useCallback(() => {
     const state = stateRef.current;
@@ -453,15 +483,17 @@ export default function KnowledgeGraph({ nodes, edges, onNodeClick, hiddenCatego
     });
     canvas.parentElement?.appendChild(tooltipEl);
 
+    const esc = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
     function showTooltip(n: SimNode, mx: number, my: number) {
       const state = stateRef.current;
       if (!state) return;
       const color = colorMapRef.current?.[n.category] || CATEGORY_CSS_VARS[n.category] || "var(--ink-3)";
       tooltipEl.innerHTML =
-        `<div class="label-caps" style="display: flex; align-items: center; gap: 6px"><span class="fig-key" style="color: ${color}"></span>${n.category.replace("-", " ")}</div>` +
-        `<div style="font-size: 13px; line-height: 1.4; color: var(--ink-1); margin-top: 4px">${n.title}</div>` +
-        (n.backlinkCount > 0 ? `<div class="mono" style="font-size: 10px; color: var(--ink-3); margin-top: 2px">${n.backlinkCount} backlinks</div>` : "") +
-        `<div class="mono" style="font-size: 10px; color: var(--ink-3); margin-top: 4px">${state.focused === n.id ? "click again to open" : "click to focus · drag to move"}</div>`;
+        `<div class="label-caps" style="display: flex; align-items: center; gap: 6px"><span class="fig-key" style="color: ${color}"></span>${esc(n.category.replace("-", " "))}</div>` +
+        `<div style="font-size: 13px; line-height: 1.4; color: var(--ink-1); margin-top: 4px">${esc(n.title)}</div>` +
+        (n.backlinkCount > 0 ? `<div class="mono" style="font-size: 12px; color: var(--ink-3); margin-top: 2px">${n.backlinkCount} backlinks</div>` : "") +
+        `<div class="mono" style="font-size: 12px; color: var(--ink-3); margin-top: 4px">${state.focused === n.id ? "click again to open" : "click to focus · drag to move"}</div>`;
       tooltipEl.style.opacity = "1";
       tooltipEl.style.left = mx + 12 + "px";
       tooltipEl.style.top = my - 12 + "px";

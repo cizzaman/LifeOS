@@ -3,7 +3,19 @@ import { useEffect, useRef, useState } from "react";
 import { ExternalLink, RefreshCw, ChevronLeft, ChevronRight, ChevronUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import ProjectsBoard, { type ProjectGroup } from "@/components/ProjectsBoard";
-import { PageShell, PageHeader, Panel, TabBar, Pill, EmptyState, Marker } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  StatTile,
+  ColumnTip,
+  InfoTip,
+  TabBar,
+  Pill,
+  EmptyState,
+  Marker,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
 
 interface AlgorithmSession {
   slug: string;
@@ -47,11 +59,40 @@ interface KanbanData {
   stale_reason?: string;
 }
 
-// Hairline control: small caps text, teal border on hover.
+// Hairline control: monospaced caps text, primary border on hover.
 const BTN =
-  "inline-flex items-center gap-1.5 mono text-[10px] uppercase tracking-[0.16em] px-2.5 py-1 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors cursor-pointer";
+  "inline-flex items-center gap-1.5 mono text-[12px] uppercase tracking-[0.06em] px-2.5 py-1 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] transition-colors cursor-pointer";
 const BTN_ICON =
-  "inline-flex items-center p-1 rounded-[10px] border border-line-2 text-ink-3 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors cursor-pointer";
+  "inline-flex items-center p-1.5 rounded-[10px] border border-line-2 text-ink-3 hover:text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] transition-colors cursor-pointer";
+
+const WORK_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Focus & Algorithm Sessions",
+    body: "Reads current focus, primary project, active workstreams, and running Algorithm sessions from your Telos and runtime state.",
+    mono: "GET /api/life/work",
+  },
+  {
+    heading: "GitHub Work Board",
+    body: "Polls GitHub Issues on a 60s interval and renders the same dataset in both List and Kanban views. Trigger an immediate sync with Refresh.",
+    mono: "GET  /api/work\nPOST /api/work/refresh",
+  },
+  {
+    heading: "Project Groups & Deep Links",
+    body: "Each project source file exposed by /api/projects renders as its own tab and stays linkable via ?tab=<key>.",
+    mono: "GET /api/projects\nURL /work?tab=live",
+  },
+];
+
+const KANBAN_COLUMN_TIPS: Record<string, string> = {
+  Inbox: "Newly filed issues awaiting triage and prioritization.",
+  Queued: "Triaged work lined up for an upcoming cycle.",
+  Ready: "Scoped items with clear criteria ready to pick up.",
+  "In-Progress": "Actively being built or investigated right now.",
+  Blocked: "Waiting on an external dependency, decision, or fix.",
+  "In-Review": "Implementation complete and awaiting review or verification.",
+  Complete: "Verified work ready to close or archive.",
+  Done: "Completed and closed items.",
+};
 
 function progressPct(p?: string): number {
   if (!p) return 0;
@@ -69,42 +110,78 @@ function Banner({
   streams,
   sessionCount,
   projectCount,
+  groupCount,
 }: {
   focus?: string;
   current?: string;
   streams?: string;
   sessionCount: number;
   projectCount: number;
+  groupCount: number;
 }) {
   return (
-    <Panel>
-      <div className="label-caps mb-2">Current Focus</div>
-      {focus ? (
-        <p
-          className="text-ink-1"
-          style={{ font: "500 var(--type-figure)/1.3 var(--font-display)", letterSpacing: "-0.01em" }}
-          data-sensitive="strong"
-        >
-          {focus}
-        </p>
-      ) : (
-        <p className="text-[15px] text-ink-3">No current focus set in TELOS/CURRENT.md</p>
-      )}
-      {current && (
-        <p className="text-sm mt-3 text-ink-2" data-sensitive>
-          <span>Primary project:</span> {current}
-        </p>
-      )}
-      {streams && (
-        <p className="text-xs mt-2 text-ink-2" data-sensitive>
-          Streams: {streams}
-        </p>
-      )}
-      <div className="mt-4 flex gap-4 flex-wrap">
-        <Pill>{sessionCount} active sessions</Pill>
-        <Pill>{projectCount} projects</Pill>
+    <div className="flex flex-col gap-3">
+      <Panel>
+        <div className="flex items-center gap-1.5 mb-2">
+          <span className="label-caps">Current Focus</span>
+          <InfoTip
+            size="sm"
+            title="Current Focus"
+            text="Loaded from your Telos current state file to keep top-level work priorities visible above the board."
+            label="About Current Focus"
+          />
+        </div>
+        {focus ? (
+          <p
+            className="text-ink-1"
+            style={{ font: "500 var(--type-figure)/1.3 var(--font-display)", letterSpacing: "-0.01em" }}
+            data-sensitive="strong"
+          >
+            {focus}
+          </p>
+        ) : (
+          <p className="text-[14px] text-ink-3">
+            No current focus set in{" "}
+            <code className="mono text-[12px] px-1.5 py-0.5 rounded border border-line-2 text-ink-1">
+              TELOS/CURRENT.md
+            </code>
+          </p>
+        )}
+        {current && (
+          <p className="text-sm mt-3 text-ink-2" data-sensitive>
+            <span>Primary project:</span> {current}
+          </p>
+        )}
+        {streams && (
+          <p className="text-xs mt-2 text-ink-2" data-sensitive>
+            Streams: {streams}
+          </p>
+        )}
+      </Panel>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatTile
+          label="Active Sessions"
+          value={sessionCount}
+          unit="running"
+          dim={sessionCount > 0 ? "blue" : "neutral"}
+          tip="Algorithm sessions currently reported in /api/life/work."
+        />
+        <StatTile
+          label="Live Projects"
+          value={projectCount}
+          unit="tracked"
+          dim={projectCount > 0 ? "ok" : "neutral"}
+          tip="Active projects listed in your primary live projects group."
+        />
+        <StatTile
+          label="Project Areas"
+          value={groupCount}
+          unit={groupCount === 1 ? "group" : "groups"}
+          dim="rhythms"
+          tip="Distinct project index groups loaded from /api/projects (e.g. live, telos, retired)."
+        />
       </div>
-    </Panel>
+    </div>
   );
 }
 
@@ -115,7 +192,39 @@ function AlgorithmSessions({ sessions }: { sessions?: AlgorithmSession[] }) {
       <h2 className="label-caps mb-4">
         Algorithm Sessions <span className="text-ink-3">({sessions.length})</span>
       </h2>
-      <Panel className="p-0">
+      <Panel className="p-0 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-2.5 border-b border-line-2">
+          <div className="w-[104px] shrink-0">
+            <ColumnTip
+              label="Phase"
+              tip="Current lifecycle phase reported by the Algorithm session."
+              className="label-caps text-ink-3"
+            />
+          </div>
+          <div className="flex-1 min-w-[12rem]">
+            <ColumnTip
+              label="Session"
+              tip="Task summary and session slug identifier."
+              className="label-caps text-ink-3"
+            />
+          </div>
+          <div className="w-28 shrink-0">
+            <ColumnTip
+              label="Progress"
+              tip="Completed criteria divided by total criteria for this session."
+              align="right"
+              className="label-caps text-ink-3 w-full"
+            />
+          </div>
+          <div className="w-24 shrink-0">
+            <ColumnTip
+              label="Effort"
+              tip="Estimated effort tier assigned to this session."
+              align="right"
+              className="label-caps text-ink-3 w-full"
+            />
+          </div>
+        </div>
         <div>
           {sessions.slice(0, 10).map((s, i) => {
             const phase = (s.phase || "unknown").toUpperCase();
@@ -126,7 +235,7 @@ function AlgorithmSessions({ sessions }: { sessions?: AlgorithmSession[] }) {
                 className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 ${i === 0 ? "" : "border-t border-line-1"}`}
                 data-sensitive
               >
-                <Pill className="w-[90px] shrink-0 justify-center">{phase}</Pill>
+                <Pill className="w-[104px] shrink-0 justify-center">{phase}</Pill>
                 <div className="flex-1 min-w-[12rem]">
                   <div className="text-sm break-words text-ink-1" data-sensitive>
                     {s.task}
@@ -137,9 +246,11 @@ function AlgorithmSessions({ sessions }: { sessions?: AlgorithmSession[] }) {
                   <div className="progress-bar">
                     <div className="progress-bar-fill" style={{ width: pct + "%" }} />
                   </div>
-                  <div className="mono text-[11px] text-right mt-1 text-ink-3">{s.progress}</div>
+                  <div className="mono text-[12px] text-right mt-1 text-ink-3 tabular-nums">{s.progress}</div>
                 </div>
-                {s.effort && <Pill className="shrink-0">{s.effort}</Pill>}
+                <div className="w-24 shrink-0 flex justify-end">
+                  {s.effort ? <Pill className="shrink-0">{s.effort}</Pill> : <span className="text-[12px] text-ink-3">—</span>}
+                </div>
               </div>
             );
           })}
@@ -238,22 +349,22 @@ function KanbanCard({ issue }: { issue: KanbanIssue }) {
       href={issue.url}
       target="_blank"
       rel="noreferrer"
-      className="block no-underline border border-line-2 rounded-[10px] px-3 py-2.5 mb-2 transition-colors duration-200 hover:border-[color:var(--accent-blue)]"
+      className="block no-underline border border-line-2 rounded-[10px] bg-[color:var(--surface)] px-3 py-2.5 mb-2 transition-colors duration-200 hover:border-[color:var(--primary)]"
     >
-      <div className="mono text-[11px] text-ink-3 mb-1">
+      <div className="mono text-[12px] text-ink-3 mb-1">
         #{issue.number}
       </div>
       <div className="text-[13px] leading-snug mb-1.5 text-ink-1 break-words" data-sensitive>
         {cleanTitle(issue.title)}
       </div>
       {labels.length > 0 && (
-        <div className="flex flex-wrap gap-x-2.5 gap-y-1 mt-1.5">
+        <div className="flex flex-wrap gap-x-2 gap-y-1 mt-1.5">
           {labels.slice(0, 4).map((l) => (
             <Pill key={l} className="whitespace-normal break-all">{l}</Pill>
           ))}
         </div>
       )}
-      <div className="flex justify-between items-center gap-2 mt-1.5 mono text-[11px] text-ink-3">
+      <div className="flex justify-between items-center gap-2 mt-1.5 mono text-[12px] text-ink-3">
         <span className="text-ink-2 break-all">
           {issue.assignees && issue.assignees.length > 0 ? "@" + issue.assignees.join(" @") : ""}
         </span>
@@ -307,21 +418,25 @@ function KanbanView({ data }: { data: KanbanData }) {
           return (
             <div
               key={col}
-              className="border border-line-2 rounded-[10px]"
+              className="border border-line-2 rounded-[10px] bg-[color:var(--surface-subtle)]"
               style={{
                 padding: 0,
                 display: "flex",
                 flexDirection: "column",
-                width: 220,
-                flex: "0 0 220px",
+                width: 240,
+                flex: "0 0 240px",
                 maxHeight: "70vh",
                 scrollSnapAlign: "start",
               }}
             >
               <div className="flex items-center gap-2 px-3 py-2.5 border-b border-line-1">
                 <Marker />
-                <span className="label-caps">{col}</span>
-                <span className="mono text-[11px] text-ink-3 ml-auto">{items.length}</span>
+                <ColumnTip
+                  label={col}
+                  tip={KANBAN_COLUMN_TIPS[col] ?? `Work items currently in the ${col} stage.`}
+                  className="label-caps"
+                />
+                <span className="mono text-[12px] text-ink-3 ml-auto tabular-nums">{items.length}</span>
               </div>
               <div style={{ padding: 8, minHeight: 80, overflowY: "auto", flex: 1 }}>
                 {items.length === 0 ? (
@@ -375,6 +490,7 @@ function SortHeader({
   dir,
   onSort,
   align,
+  tip,
 }: {
   label: string;
   col: SortKey;
@@ -382,24 +498,29 @@ function SortHeader({
   dir: SortDir;
   onSort: (k: SortKey) => void;
   align?: "left" | "right";
+  tip?: string;
 }) {
   return (
-    <button
-      onClick={() => onSort(col)}
-      className={`label-caps inline-flex items-center gap-1 w-full p-0 bg-transparent border-0 cursor-pointer hover:!text-ink-1 ${align === "right" ? "justify-end" : "justify-start"}`}
-      style={{ color: active ? "var(--ink-1)" : "var(--ink-3)" }}
-    >
-      {label}
-      {active ? (
-        dir === -1 ? <ChevronDown className="w-3 h-3" strokeWidth={1.5} /> : <ChevronUp className="w-3 h-3" strokeWidth={1.5} />
-      ) : (
-        <ChevronsUpDown className="w-3 h-3 opacity-40" strokeWidth={1.5} />
-      )}
-    </button>
+    <div className={`inline-flex items-center gap-1 min-w-0 w-full ${align === "right" ? "justify-end" : "justify-start"}`}>
+      <button
+        type="button"
+        onClick={() => onSort(col)}
+        className="label-caps inline-flex items-center gap-1 p-0 bg-transparent border-0 cursor-pointer hover:!text-ink-1"
+        style={{ color: active ? "var(--ink-1)" : "var(--ink-3)" }}
+      >
+        {label}
+        {active ? (
+          dir === -1 ? <ChevronDown className="w-3.5 h-3.5" strokeWidth={1.5} /> : <ChevronUp className="w-3.5 h-3.5" strokeWidth={1.5} />
+        ) : (
+          <ChevronsUpDown className="w-3.5 h-3.5 opacity-40" strokeWidth={1.5} />
+        )}
+      </button>
+      {tip && <InfoTip size="sm" title={label} text={tip} label={`About ${label}`} />}
+    </div>
   );
 }
 
-const LIST_GRID = "16px 28px 48px minmax(190px, 1fr) 96px 104px 96px 52px 66px 20px";
+const LIST_GRID = "16px 50px 58px minmax(190px, 1fr) 104px 116px 112px 74px 98px 24px";
 
 function WorkList({ data }: { data: KanbanData }) {
   const [sortKey, setSortKey] = useState<SortKey>("updated");
@@ -477,132 +598,189 @@ function WorkList({ data }: { data: KanbanData }) {
           </button>
         )}
         <span className="flex-1" />
-        <span className="mono text-[11px] text-ink-3">{sorted.length} shown</span>
+        <span className="mono text-[12px] text-ink-3 tabular-nums">{sorted.length} shown</span>
       </div>
-      {/* Header row */}
-      <div
-        className="grid items-center px-3.5 py-2.5 border-b border-line-2 sticky top-0 z-[1] bg-ground"
-        style={{ gridTemplateColumns: LIST_GRID, gap: 10 }}
-      >
-        <span />
-        <SortHeader label="P" col="priority" active={sortKey === "priority"} dir={sortDir} onSort={onSort} />
-        <SortHeader label="#" col="number" active={sortKey === "number"} dir={sortDir} onSort={onSort} align="right" />
-        <SortHeader label="Title" col="title" active={sortKey === "title"} dir={sortDir} onSort={onSort} />
-        <span className="label-caps" style={{ color: "var(--ink-3)" }}>Type</span>
-        <SortHeader label="Status" col="status" active={sortKey === "status"} dir={sortDir} onSort={onSort} />
-        <span className="label-caps" style={{ color: "var(--ink-3)" }}>Property</span>
-        <SortHeader label="Age" col="age" active={sortKey === "age"} dir={sortDir} onSort={onSort} align="right" />
-        <SortHeader label="Updated" col="updated" active={sortKey === "updated"} dir={sortDir} onSort={onSort} align="right" />
-        <span />
-      </div>
-
-      {/* Rows */}
-      <div>
-        {sorted.length === 0 && (
-          <div className="text-ink-3 text-center text-[12px] px-4 py-6">
-            No {typeFilter} items match.
+      <div className="overflow-x-auto">
+        <div className="min-w-[820px]">
+          {/* Header row */}
+          <div
+            className="grid items-center px-3.5 py-2.5 border-b border-line-2 sticky top-0 z-[1] bg-ground"
+            style={{ gridTemplateColumns: LIST_GRID, gap: 10 }}
+          >
+            <span />
+            <SortHeader
+              label="P"
+              col="priority"
+              active={sortKey === "priority"}
+              dir={sortDir}
+              onSort={onSort}
+              tip="Priority tier parsed from Priority:P0–P3 labels. Lower numbers sort first."
+            />
+            <SortHeader
+              label="#"
+              col="number"
+              active={sortKey === "number"}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+              tip="GitHub issue number in the configured work repository."
+            />
+            <SortHeader
+              label="Title"
+              col="title"
+              active={sortKey === "title"}
+              dir={sortDir}
+              onSort={onSort}
+              tip="Issue title with internal slug and goal tags removed."
+            />
+            <ColumnTip
+              label="Type"
+              tip="Work category derived from Type:* labels (excluding generic queue tags)."
+              className="label-caps text-ink-3"
+            />
+            <SortHeader
+              label="Status"
+              col="status"
+              active={sortKey === "status"}
+              dir={sortDir}
+              onSort={onSort}
+              tip="Kanban pipeline stage ordered from Inbox through Done."
+            />
+            <ColumnTip
+              label="Property"
+              tip="Product, channel, or domain assigned via Property:* labels."
+              className="label-caps text-ink-3"
+            />
+            <SortHeader
+              label="Age"
+              col="age"
+              active={sortKey === "age"}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+              tip="Elapsed time since the issue was originally opened."
+            />
+            <SortHeader
+              label="Updated"
+              col="updated"
+              active={sortKey === "updated"}
+              dir={sortDir}
+              onSort={onSort}
+              align="right"
+              tip="Time since the last edit or comment on this issue."
+            />
+            <span />
           </div>
-        )}
-        {sorted.map((it) => {
-          const isClosed = it.state === "CLOSED";
-          const prio = priorityLabel(it.labels || []);
-          const prop = propValue(it.labels || []);
-          const tv = typeValue(it.labels || []);
-          const isExpanded = expanded === it.number;
-          return (
-            <div key={it.number}>
-              <div
-                onClick={() => setExpanded(isExpanded ? null : it.number)}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: LIST_GRID,
-                  gap: 10,
-                  alignItems: "center",
-                  padding: "7px 14px",
-                  borderBottom: "1px solid var(--line-1)",
-                  cursor: "pointer",
-                  opacity: isClosed ? 0.55 : 1,
-                  background: isExpanded ? "var(--surface-3)" : undefined,
-                }}
-                className="work-row"
-              >
-                {/* status key: filled open, outlined closed */}
-                <span className="inline-flex justify-center">
-                  <Marker shape="circle" filled={!isClosed} />
-                </span>
-                {/* priority */}
-                <span className="inline-flex justify-center mono text-[10px] text-ink-2">
-                  {prio ?? null}
-                </span>
-                {/* number */}
-                <span className="mono text-[12px] text-right text-ink-3">
-                  #{it.number}
-                </span>
-                {/* title */}
-                <span className="text-ink-1 text-[13px] min-w-0 break-words" data-sensitive>
-                  {cleanTitle(it.title)}
-                </span>
-                {/* type */}
-                <span className="flex min-w-0">
-                  {tv ? <Pill className="whitespace-normal break-all">{tv}</Pill> : null}
-                </span>
-                {/* status */}
-                <Pill className="justify-self-start whitespace-normal">{it.column}</Pill>
-                {/* property */}
-                <span className="text-ink-3 text-[11px] min-w-0 break-words">
-                  {prop ?? ""}
-                </span>
-                {/* age */}
-                <span className="mono text-[11px] text-right text-ink-3">
-                  {ageStr(it.ageHours)}
-                </span>
-                {/* updated */}
-                <span className="mono text-[11px] text-right text-ink-3">
-                  {relativeUpdated(it.updatedAt)}
-                </span>
-                {/* open in github */}
-                <a
-                  href={it.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(e) => e.stopPropagation()}
-                  className="inline-flex justify-center text-ink-3 hover:text-ink-1 transition-colors"
-                  aria-label="Open in GitHub"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
-                </a>
-              </div>
 
-              {/* Expanded detail — leads with the principal-stated goal (the "why"). */}
-              {isExpanded && (
-                <div className="border-b border-line-1" style={{ padding: "10px 16px 14px 16px" }}>
-                  {it.principal_stated_goal && (
-                    <p className="text-[12px] text-ink-2 mb-2" data-sensitive>
-                      <span className="text-ink-3">why:</span> {it.principal_stated_goal}
-                    </p>
-                  )}
-                  <p className="text-ink-1 text-[13px] mb-2 leading-snug break-words" data-sensitive>{cleanTitle(it.title)}</p>
-                  {(it.labels || []).filter((l) => !HIDDEN_LABELS.has(l)).length > 0 && (
-                    <div className="flex flex-wrap gap-x-2.5 gap-y-1 mb-2">
-                      {(it.labels || []).filter((l) => !HIDDEN_LABELS.has(l)).map((l) => (
-                        <Pill key={l} className="whitespace-normal break-all">{l}</Pill>
-                      ))}
-                    </div>
-                  )}
-                  <div className="mono text-[11px] text-ink-3 flex gap-3.5 flex-wrap items-center">
-                    <span>state: {it.state}</span>
-                    {it.assignees && it.assignees.length > 0 && <span>@{it.assignees.join(" @")}</span>}
-                    {it.source && <span>source: {it.source}</span>}
-                    <span>age {ageStr(it.ageHours)}</span>
-                    <a href={it.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink-1 transition-colors">
-                      <ExternalLink className="w-3 h-3" strokeWidth={1.5} /> Open in GitHub
+          {/* Rows */}
+          <div>
+            {sorted.length === 0 && (
+              <div className="text-ink-3 text-center text-[12px] px-4 py-6">
+                No {typeFilter} items match.
+              </div>
+            )}
+            {sorted.map((it) => {
+              const isClosed = it.state === "CLOSED";
+              const prio = priorityLabel(it.labels || []);
+              const prop = propValue(it.labels || []);
+              const tv = typeValue(it.labels || []);
+              const isExpanded = expanded === it.number;
+              return (
+                <div key={it.number}>
+                  <div
+                    onClick={() => setExpanded(isExpanded ? null : it.number)}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: LIST_GRID,
+                      gap: 10,
+                      alignItems: "center",
+                      padding: "8px 14px",
+                      borderBottom: "1px solid var(--line-1)",
+                      cursor: "pointer",
+                      opacity: isClosed ? 0.55 : 1,
+                      background: isExpanded ? "var(--surface-3)" : undefined,
+                    }}
+                    className="work-row"
+                  >
+                    {/* status key: filled open, outlined closed */}
+                    <span className="inline-flex justify-center">
+                      <Marker shape="circle" filled={!isClosed} />
+                    </span>
+                    {/* priority */}
+                    <span className="inline-flex justify-start mono text-[12px] text-ink-2">
+                      {prio ?? null}
+                    </span>
+                    {/* number */}
+                    <span className="mono text-[12px] text-right text-ink-3 tabular-nums">
+                      #{it.number}
+                    </span>
+                    {/* title */}
+                    <span className="text-ink-1 text-[13px] min-w-0 break-words" data-sensitive>
+                      {cleanTitle(it.title)}
+                    </span>
+                    {/* type */}
+                    <span className="flex min-w-0">
+                      {tv ? <Pill className="whitespace-normal break-all">{tv}</Pill> : null}
+                    </span>
+                    {/* status */}
+                    <Pill className="justify-self-start whitespace-normal">{it.column}</Pill>
+                    {/* property */}
+                    <span className="text-ink-3 text-[12px] min-w-0 break-words">
+                      {prop ?? ""}
+                    </span>
+                    {/* age */}
+                    <span className="mono text-[12px] text-right text-ink-3 tabular-nums">
+                      {ageStr(it.ageHours)}
+                    </span>
+                    {/* updated */}
+                    <span className="mono text-[12px] text-right text-ink-3 tabular-nums">
+                      {relativeUpdated(it.updatedAt)}
+                    </span>
+                    {/* open in github */}
+                    <a
+                      href={it.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex justify-center text-ink-3 hover:text-ink-1 transition-colors"
+                      aria-label="Open in GitHub"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
                     </a>
                   </div>
+
+                  {/* Expanded detail — leads with the principal-stated goal (the "why"). */}
+                  {isExpanded && (
+                    <div className="border-b border-line-1" style={{ padding: "10px 16px 14px 16px" }}>
+                      {it.principal_stated_goal && (
+                        <p className="text-[12px] text-ink-2 mb-2" data-sensitive>
+                          <span className="text-ink-3">why:</span> {it.principal_stated_goal}
+                        </p>
+                      )}
+                      <p className="text-ink-1 text-[13px] mb-2 leading-snug break-words" data-sensitive>{cleanTitle(it.title)}</p>
+                      {(it.labels || []).filter((l) => !HIDDEN_LABELS.has(l)).length > 0 && (
+                        <div className="flex flex-wrap gap-x-2.5 gap-y-1 mb-2">
+                          {(it.labels || []).filter((l) => !HIDDEN_LABELS.has(l)).map((l) => (
+                            <Pill key={l} className="whitespace-normal break-all">{l}</Pill>
+                          ))}
+                        </div>
+                      )}
+                      <div className="mono text-[12px] text-ink-3 flex gap-3.5 flex-wrap items-center">
+                        <span>state: {it.state}</span>
+                        {it.assignees && it.assignees.length > 0 && <span>@{it.assignees.join(" @")}</span>}
+                        {it.source && <span>source: {it.source}</span>}
+                        <span>age {ageStr(it.ageHours)}</span>
+                        <a href={it.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink-1 transition-colors">
+                          <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} /> Open in GitHub
+                        </a>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          );
-        })}
+              );
+            })}
+          </div>
+        </div>
       </div>
     </Panel>
   );
@@ -685,12 +863,12 @@ function WorkItemsPanel() {
 
   const meta = (
     <>
-      <span className="mono text-[11px] text-ink-3 hidden sm:inline">
+      <span className="mono text-[12px] text-ink-3 hidden sm:inline">
         {total} issues · <span data-sensitive>{data.config?.repo}</span> · poll {data.config?.poll_interval_seconds}s
         {data.lastFetch && ` · last fetch ${new Date(data.lastFetch).toLocaleTimeString()}`}
       </span>
-      <button onClick={handleRefresh} disabled={refreshing} className={BTN}>
-        <RefreshCw className="w-3 h-3" strokeWidth={1.5} style={{ animation: refreshing ? "spin 1s linear infinite" : undefined }} />
+      <button type="button" onClick={handleRefresh} disabled={refreshing} className={BTN}>
+        <RefreshCw className="w-3.5 h-3.5" strokeWidth={1.5} style={{ animation: refreshing ? "spin 1s linear infinite" : undefined }} />
         {refreshing ? "Refreshing" : "Refresh"}
       </button>
     </>
@@ -765,7 +943,15 @@ export default function WorkPage() {
   if (error) {
     return (
       <PageShell>
-        <PageHeader title="Work" subtitle="Focus, work items, sessions, and projects" />
+        <PageHeader
+          title="Work"
+          subtitle="Active focus, tracked issues, algorithm sessions, and project directories."
+          art="work"
+          help="Unifies your current Telos focus, live GitHub issue board, running Algorithm sessions, and project index tabs."
+          techTitle="Work Hub Architecture"
+          techEyebrow="Work & Projects"
+          techSections={WORK_TECH_SECTIONS}
+        />
         <Panel>
           <h2 className="flex items-center gap-2 text-[15px] text-ink-1">
             <Marker dim="err" /> Failed to load work
@@ -778,7 +964,15 @@ export default function WorkPage() {
   if (!data) {
     return (
       <PageShell>
-        <PageHeader title="Work" subtitle="Focus, work items, sessions, and projects" />
+        <PageHeader
+          title="Work"
+          subtitle="Active focus, tracked issues, algorithm sessions, and project directories."
+          art="work"
+          help="Unifies your current Telos focus, live GitHub issue board, running Algorithm sessions, and project index tabs."
+          techTitle="Work Hub Architecture"
+          techEyebrow="Work & Projects"
+          techSections={WORK_TECH_SECTIONS}
+        />
         <div className="text-sm text-ink-2">Loading Work...</div>
       </PageShell>
     );
@@ -792,7 +986,15 @@ export default function WorkPage() {
 
   return (
     <PageShell>
-      <PageHeader title="Work" subtitle="Focus, work items, sessions, and projects" />
+      <PageHeader
+        title={activeGroup ? `Work · ${activeGroup.label}` : "Work"}
+        subtitle="Active focus, tracked issues, algorithm sessions, and project directories."
+        art={activeGroup ? "projects" : "work"}
+        help="Unifies your current Telos focus, live GitHub issue board, running Algorithm sessions, and project index tabs."
+        techTitle="Work Hub Architecture"
+        techEyebrow="Work & Projects"
+        techSections={WORK_TECH_SECTIONS}
+      />
       {showEmptyGuide && (
         <EmptyStateGuide
           section="Work Hub"
@@ -807,6 +1009,7 @@ export default function WorkPage() {
         streams={data.activeWorkstreams}
         sessionCount={sessionCount}
         projectCount={liveCount}
+        groupCount={groups.length}
       />
 
       <TabBar<AreaTab>

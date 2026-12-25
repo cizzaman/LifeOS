@@ -3,11 +3,36 @@
 // Problems · Mission · Metrics · Challenges×Strategies · Team · Budget · Recommendations · Preferences
 // Cards are <div role="button"> + .telos-card; all colour lives in styles.css.
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { CSSProperties, ReactNode, MouseEvent as ReactMouseEvent, KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { Goal, Telos } from "./data";
+import type { Goal, Project, Telos } from "./data";
 import { Icons } from "./icons";
 import { Marker } from "@/components/ui/chrome";
+
+/** Render inline markdown `code` spans cleanly without raw backticks. */
+export function renderInlineCode(text: string): ReactNode {
+  if (!text.includes("`")) return text;
+  const parts: ReactNode[] = [];
+  const regex = /`([^`]+)`/g;
+  let last = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > last) {
+      parts.push(<Fragment key={key++}>{text.slice(last, match.index)}</Fragment>);
+    }
+    parts.push(
+      <code key={key++} className="telos-inline-code">
+        {match[1]}
+      </code>,
+    );
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) {
+    parts.push(<Fragment key={key++}>{text.slice(last)}</Fragment>);
+  }
+  return parts;
+}
 
 interface RBtnProps {
   className?: string;
@@ -50,24 +75,26 @@ interface CommonSectionProps {
 
 // Inline reference-pill row. Renders a label + clickable ID pills.
 // Click a pill → onTrace(id) opens the trace modal so the user can navigate
-// the relationship graph by following the chain. Empty array renders "none".
+// the relationship graph by following the chain. Hidden when empty.
 function RefRow({ label, ids, onTrace }: { label: string; ids: readonly string[]; onTrace: (id: string | null) => void }) {
+  if (ids.length === 0) return null;
   return (
     <div className="ref-row">
       <span className="ref-label">{label}:</span>
-      {ids.length > 0 ? ids.map(refId => (
+      {ids.map(refId => (
         <span key={refId} role="button" tabIndex={0} className="ref-pill mono"
           onClick={(e)=>{e.stopPropagation();onTrace(refId);}}
           onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();onTrace(refId);}}}>
           {refId}
         </span>
-      )) : <span className="ref-none">none</span>}
+      ))}
     </div>
   );
 }
 
 // ---------- PROBLEMS ----------
 export function Problems({ telos, onTrace, showIds, openFile }: CommonSectionProps) {
+  if (telos.problems.length === 0) return null;
   return (
     <section className="problems" id="sec-problems">
       <header className="band-head">
@@ -81,18 +108,11 @@ export function Problems({ telos, onTrace, showIds, openFile }: CommonSectionPro
           <RBtn key={p.id} className="telos-card prob" onClick={() => openFile ? openFile("TELOS.md") : onTrace(p.id)}>
             <div className="prob-head">
               <Marker dim={p.severity === "high" ? "err" : p.severity === "med" ? "warn" : "neutral"} shape="circle" />
-              <span className="prob-id mono telos-id-label">{p.id}</span>
-              <span className="prob-title">{p.title}</span>
+              {showIds && <span className="prob-id mono telos-id-label">{p.id}</span>}
+              <span className="prob-title">{renderInlineCode(p.title)}</span>
             </div>
-            <p className="prob-note muted">{p.note}</p>
-            <div className="prob-foot">
-              <span className="ref-label">affects:</span>
-              {p.affects.length > 0 ? p.affects.map(refId => (
-                <span key={refId} role="button" tabIndex={0} className="ref-pill mono"
-                  onClick={(e)=>{e.stopPropagation();onTrace(refId);}}
-                  onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();onTrace(refId);}}}>{refId}</span>
-              )) : <span className="ref-none">none</span>}
-            </div>
+            {p.note && <p className="prob-note muted">{renderInlineCode(p.note)}</p>}
+            <RefRow label="affects" ids={p.affects} onTrace={onTrace} />
           </RBtn>
         ))}
       </div>
@@ -109,6 +129,7 @@ interface MissionGoalsProps extends CommonSectionProps {
 
 export function MissionGoals({ telos, missionId, onMission, onTrace, onOpenGoal, showIds, openFile }: MissionGoalsProps) {
   const active = telos.missions.find((m) => m.id === missionId) ?? telos.missions[0];
+  if (!active && telos.goals.length === 0) return null;
   const metricMap: Record<string, Telos["metrics"][number]> = Object.fromEntries(
     telos.metrics.map((m) => [m.id, m]),
   );
@@ -119,137 +140,143 @@ export function MissionGoals({ telos, missionId, onMission, onTrace, onOpenGoal,
           <h2 className="band-title">Mission &amp; Goals</h2>
           <p className="band-sub">The chosen purpose and the outcomes in its service.</p>
         </div>
-        <div className="seg">
-          {telos.missions.map((m) => (
-            <button
-              key={m.id}
-              className={m.id === missionId ? "on" : ""}
-              onClick={() => onMission(m.id)}
-              type="button"
-            >
-              {m.horizon}
-            </button>
-          ))}
-        </div>
+        {telos.missions.length > 1 && (
+          <div className="seg">
+            {telos.missions.map((m) => (
+              <button
+                key={m.id}
+                className={m.id === (active?.id ?? missionId) ? "on" : ""}
+                onClick={() => onMission(m.id)}
+                type="button"
+              >
+                {m.horizon}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
-      <RBtn
-        className="telos-card mission-card"
-        onClick={() => openFile ? openFile("TELOS.md") : onTrace(active.id)}
-      >
-        <div className="mission-eyebrow">Mission · {active.horizon}</div>
-        <h3 className="mission-title">
-          <span className="mono telos-id-label">{active.id}</span>
-          {active.title}
-        </h3>
-        {active.summary && <p className="mission-summary muted">{active.summary}</p>}
-        <RefRow label="addresses" ids={active.addresses ?? []} onTrace={onTrace} />
-        <div className="mission-foot muted">
-          {telos.goals.length} goals serve this
-        </div>
-      </RBtn>
+      {active && (
+        <RBtn
+          className="telos-card mission-card"
+          onClick={() => openFile ? openFile("TELOS.md") : onTrace(active.id)}
+        >
+          <div className="mission-eyebrow">Mission · {active.horizon}</div>
+          <h3 className="mission-title">
+            {showIds && <span className="mono telos-id-label">{active.id}</span>}
+            {renderInlineCode(active.title)}
+          </h3>
+          {active.summary && <p className="mission-summary muted">{renderInlineCode(active.summary)}</p>}
+          <RefRow label="addresses" ids={active.addresses ?? []} onTrace={onTrace} />
+          <div className="mission-foot muted">
+            {telos.goals.length} {telos.goals.length === 1 ? "goal serves" : "goals serve"} this
+          </div>
+        </RBtn>
+      )}
 
-      <div className="goals-grid" id="sec-goals">
-        {telos.goals.map((g) => {
-          const primaryMetric = metricMap[g.metrics[0]];
-          const addresses = (g as Goal & { addresses?: readonly string[] }).addresses ?? [];
-          const hasKpi = !!(g.kpi && g.target);
-          const hasDelta = typeof g.delta === "number" && Number.isFinite(g.delta);
-          const hasProgress = g.pct > 0;
-          const hasDims = g.dims.length > 0;
-          const hasMetric = !!primaryMetric;
-          const hasFoot = hasDims || hasMetric;
-          return (
-            <RBtn
-              key={g.id}
-              className="telos-card goal-card"
-              onClick={() => (openFile ? openFile("TELOS.md") : onOpenGoal(g))}
-            >
-              <div className="goal-head">
-                <span className="card-id mono telos-id-label">{g.id}</span>
-                <h3 className="goal-title">{g.title}</h3>
-              </div>
-              {g.summary && <p className="goal-summary">{g.summary}</p>}
-              {hasKpi && (
-                <div className="goal-kpi">
-                  <span className="kpi-val mono">{g.kpi}</span>
-                  <span className="kpi-arrow">→</span>
-                  <span className="kpi-target mono">{g.target}</span>
-                  {hasDelta && (
-                    <span className="kpi-delta mono">
-                      {g.delta > 0 ? "+" : ""}
-                      {g.delta}
-                    </span>
-                  )}
+      {telos.goals.length > 0 && (
+        <div className="goals-grid" id="sec-goals">
+          {telos.goals.map((g) => {
+            const primaryMetric = metricMap[g.metrics[0]];
+            const addresses = (g as Goal & { addresses?: readonly string[] }).addresses ?? [];
+            const hasKpi = !!(g.kpi && g.target);
+            const hasDelta = typeof g.delta === "number" && Number.isFinite(g.delta);
+            const hasProgress = g.pct > 0;
+            const hasDims = g.dims.length > 0;
+            const hasMetric = !!primaryMetric;
+            const hasFoot = hasDims || hasMetric;
+            return (
+              <RBtn
+                key={g.id}
+                className="telos-card goal-card"
+                onClick={() => (openFile ? openFile("TELOS.md") : onOpenGoal(g))}
+              >
+                <div className="goal-head">
+                  {showIds && <span className="card-id mono telos-id-label">{g.id}</span>}
+                  <h3 className="goal-title">{renderInlineCode(g.title)}</h3>
                 </div>
-              )}
-              {hasProgress && (
-                <div className="progress-bar">
-                  <div className="progress-fill" style={{ width: g.pct + "%" }} />
-                </div>
-              )}
-              {hasFoot && (
-                <div className="goal-foot">
-                  {hasDims && (
-                    <div className="goal-dims">
-                      {g.dims.map((d) => (
-                        <span key={d} className={"pill pill-" + d}>
-                          {d}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {hasMetric && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className="metric-chip"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onTrace(primaryMetric.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
+                {g.summary && <p className="goal-summary">{renderInlineCode(g.summary)}</p>}
+                {hasKpi && (
+                  <div className="goal-kpi">
+                    <span className="kpi-val mono">{g.kpi}</span>
+                    <span className="kpi-arrow">→</span>
+                    <span className="kpi-target mono">{g.target}</span>
+                    {hasDelta && (
+                      <span className="kpi-delta mono">
+                        {g.delta > 0 ? "+" : ""}
+                        {g.delta}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {hasProgress && (
+                  <div className="progress-bar">
+                    <div className="progress-fill" style={{ width: g.pct + "%" }} />
+                  </div>
+                )}
+                {hasFoot && (
+                  <div className="goal-foot">
+                    {hasDims && (
+                      <div className="goal-dims">
+                        {g.dims.map((d) => (
+                          <span key={d} className={"pill pill-" + d}>
+                            {d}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {hasMetric && (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        className="metric-chip"
+                        onClick={(e) => {
                           e.stopPropagation();
                           onTrace(primaryMetric.id);
-                        }
-                      }}
-                    >
-                      {primaryMetric.label}
-                    </span>
-                  )}
-                </div>
-              )}
-              {addresses.length > 0 && (
-                <div className="goal-refs">
-                  {addresses.map((refId) => (
-                    <span
-                      key={refId}
-                      role="button"
-                      tabIndex={0}
-                      className="ref-pill mono"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onTrace(refId);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onTrace(primaryMetric.id);
+                          }
+                        }}
+                      >
+                        {primaryMetric.label}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {addresses.length > 0 && (
+                  <div className="goal-refs">
+                    {addresses.map((refId) => (
+                      <span
+                        key={refId}
+                        role="button"
+                        tabIndex={0}
+                        className="ref-pill mono"
+                        onClick={(e) => {
                           e.stopPropagation();
                           onTrace(refId);
-                        }
-                      }}
-                    >
-                      {refId}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </RBtn>
-          );
-        })}
-      </div>
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            onTrace(refId);
+                          }
+                        }}
+                      >
+                        {refId}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </RBtn>
+            );
+          })}
+        </div>
+      )}
     </section>
   );
 }
@@ -292,7 +319,7 @@ export function Metrics({ telos, onTrace, showIds, openFile }: CommonSectionProp
         {telos.metrics.map((m) => (
           <RBtn key={m.id} className="telos-card metric" onClick={() => openFile ? openFile("TELOS.md") : onTrace(m.id)}>
             <div className="metric-top">
-              <span className="mono metric-id telos-id-label">{m.id}</span>
+              {showIds && <span className="mono metric-id telos-id-label">{m.id}</span>}
               <span className="metric-label muted">{m.label}</span>
             </div>
             <div className="metric-row">
@@ -304,9 +331,11 @@ export function Metrics({ telos, onTrace, showIds, openFile }: CommonSectionProp
               </span>
             </div>
             <MetricSpark pts={m.spark} color={`var(${m.color}, var(--accent-blue))`} />
-            <div className="metric-foot muted">
-              feeds {m.feeds.join(", ")}
-            </div>
+            {m.feeds.length > 0 && (
+              <div className="metric-foot muted">
+                feeds {m.feeds.join(", ")}
+              </div>
+            )}
           </RBtn>
         ))}
       </div>
@@ -358,16 +387,16 @@ export function ChallengeStrategy({ telos, onTrace, showIds, openFile }: Challen
                 return (
                   <RBtn
                     key={c.id}
-                    className={"telos-card challenge" + (faded ? " faded" : "") + (rel.has(c.id) ? " active" : "")}
+                    className={"cs-row challenge" + (faded ? " faded" : "") + (rel.has(c.id) ? " active" : "")}
                     onMouseEnter={() => setHover(c.id)}
                     onMouseLeave={() => setHover(null)}
                     onClick={() => openFile ? openFile("TELOS.md") : onTrace(c.id)}
                   >
                     <div className="card-row">
-                      <span className="card-id mono telos-id-label">{c.id}</span>
-                      <div className="card-title">{c.title}</div>
+                      {showIds && <span className="card-id mono telos-id-label">{c.id}</span>}
+                      <div className="card-title">{renderInlineCode(c.title)}</div>
                     </div>
-                    <div className="card-note muted">{c.note}</div>
+                    {c.note && <div className="card-note muted">{renderInlineCode(c.note)}</div>}
                     <RefRow label="blocks" ids={c.blocks} onTrace={onTrace} />
                   </RBtn>
                 );
@@ -385,17 +414,17 @@ export function ChallengeStrategy({ telos, onTrace, showIds, openFile }: Challen
                 return (
                   <RBtn
                     key={s.id}
-                    className={"telos-card strategy" + (faded ? " faded" : "") + (rel.has(s.id) ? " active" : "") + (s.active ? " current" : "")}
+                    className={"cs-row strategy" + (faded ? " faded" : "") + (rel.has(s.id) ? " active" : "") + (s.active ? " current" : "")}
                     onMouseEnter={() => setHover(s.id)}
                     onMouseLeave={() => setHover(null)}
                     onClick={() => openFile ? openFile("TELOS.md") : onTrace(s.id)}
                   >
                     <div className="card-row">
-                      <span className="card-id mono telos-id-label">{s.id}</span>
-                      <div className="card-title">{head}</div>
+                      {showIds && <span className="card-id mono telos-id-label">{s.id}</span>}
+                      <div className="card-title">{renderInlineCode(head)}</div>
                       {s.active && <span className="badge-now">doing this</span>}
                     </div>
-                    {(s.summary || rule) && <div className="card-rule muted">{s.summary || rule}</div>}
+                    {(s.summary || rule) && <div className="card-rule muted">{renderInlineCode(s.summary || rule)}</div>}
                     <RefRow label="overcomes" ids={s.overcomes} onTrace={onTrace} />
                     <RefRow label="implements" ids={s.implements} onTrace={onTrace} />
                   </RBtn>
@@ -478,45 +507,50 @@ export function Team({ telos, onTrace, showIds, openFile }: CommonSectionProps) 
         <p className="muted">No team data yet — parsed from the principal, DA, and fleet identity files.</p>
       )}
       <div className="team-grid">
-        {telos.team.map((t) => (
-          <RBtn key={t.id} className={"telos-card team-" + t.kind} onClick={() => openFile ? openFile("TELOS.md") : onTrace(t.id)}>
-            <div className="team-top">
-              <div className="avatar team-avatar">{t.avatar}</div>
-              <div className="team-head">
-                <div className="team-name">
-                  <span className="mono telos-id-label">{t.id}</span>
-                  {t.name} <span className="team-kind">{t.kind}</span>
+        {telos.team.map((t) => {
+          const ownedProjects = t.owns
+            .map((pid) => telos.projects.find((x) => x.id === pid))
+            .filter((p): p is Project => Boolean(p));
+          return (
+            <RBtn key={t.id} className={"telos-card team-" + t.kind} onClick={() => openFile ? openFile("TELOS.md") : onTrace(t.id)}>
+              <div className="team-top">
+                <div className="avatar team-avatar">{t.avatar}</div>
+                <div className="team-head">
+                  <div className="team-name">
+                    {showIds && <span className="mono telos-id-label">{t.id}</span>}
+                    <span>{renderInlineCode(t.name)}</span>
+                    <span className="team-kind">{t.kind}</span>
+                  </div>
+                  <div className="team-role muted">{renderInlineCode(t.role)}</div>
                 </div>
-                <div className="team-role muted">{t.role}</div>
               </div>
-            </div>
-            <p className="team-note muted">{t.note}</p>
-            <div className="team-owns">
-              <span className="owns-label muted">owns</span>
-              {t.owns.map((pid) => {
-                const p = telos.projects.find((x) => x.id === pid);
-                return p ? (
-                  <span
-                    key={pid}
-                    role="button"
-                    tabIndex={0}
-                    className="owns-chip"
-                    onClick={(e) => { e.stopPropagation(); onTrace(pid); }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        onTrace(pid);
-                      }
-                    }}
-                  >
-                    {p.title}
-                  </span>
-                ) : null;
-              })}
-            </div>
-          </RBtn>
-        ))}
+              {t.note && <p className="team-note muted">{renderInlineCode(t.note)}</p>}
+              {ownedProjects.length > 0 && (
+                <div className="team-owns">
+                  <span className="owns-label muted">owns</span>
+                  {ownedProjects.map((p) => (
+                    <span
+                      key={p.id}
+                      role="button"
+                      tabIndex={0}
+                      className="owns-chip"
+                      onClick={(e) => { e.stopPropagation(); onTrace(p.id); }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          onTrace(p.id);
+                        }
+                      }}
+                    >
+                      {p.title}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </RBtn>
+          );
+        })}
       </div>
     </section>
   );
@@ -524,7 +558,7 @@ export function Team({ telos, onTrace, showIds, openFile }: CommonSectionProps) 
 
 // ---------- BUDGET ----------
 export function Budget({ telos, onTrace, showIds, openFile }: CommonSectionProps) {
-  // No backing parser yet (public issue #1532, @waveman2020-sudo): until the API
+  // No backing parser yet (public issue 1532, @waveman2020-sudo): until the API
   // populates budget, render nothing — SectionNav's DOM filter then drops the tab
   // too, so users never see a permanently-empty section.
   if (telos.budget.length === 0) return null;
@@ -552,7 +586,7 @@ export function Budget({ telos, onTrace, showIds, openFile }: CommonSectionProps
                 onClick={() => openFile ? openFile("TELOS.md") : onTrace(b.id)}
               >
                 <div className="budget-head-row">
-                  <span className="mono card-id telos-id-label">{b.id}</span>
+                  {showIds && <span className="mono card-id telos-id-label">{b.id}</span>}
                   {b.warn && <Marker dim="err" />}
                   <span className="budget-label">{b.label}</span>
                   <span className="budget-val mono">
@@ -579,7 +613,7 @@ export function Budget({ telos, onTrace, showIds, openFile }: CommonSectionProps
 
 // ---------- RECOMMENDATIONS ----------
 export function Recommendations({ telos, onTrace, openFile }: CommonSectionProps) {
-  // No backing parser yet (public issue #1532) — hide until the API populates it.
+  // No backing parser yet (public issue 1532) — hide until the API populates it.
   if (telos.recommendations.length === 0) return null;
   return (
     <section className="recs">

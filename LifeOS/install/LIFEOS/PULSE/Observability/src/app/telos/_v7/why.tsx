@@ -299,7 +299,7 @@ function ForceView({ telos, hover, setHover, onOpenGoal }: ForceViewProps) {
               y={36}
               textAnchor="middle"
               fill="var(--ink-2)"
-              fontSize="10"
+              fontSize="12"
               fontFamily="var(--font-mono)"
               letterSpacing="0.16em"
               style={{ textTransform: "uppercase" }}

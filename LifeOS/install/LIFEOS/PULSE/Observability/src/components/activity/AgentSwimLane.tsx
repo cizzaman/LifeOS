@@ -179,35 +179,36 @@ export default function AgentSwimLane({ agentName, events, timeRange, onClose }:
 
           {/* Model badge */}
           {modelName && (
-            <span className="inline-flex items-center gap-1.5" title="Model">
+            <span className="inline-flex items-center gap-1.5" aria-label={`Model: ${formatModelName(modelName)}`}>
               <Brain size={13} strokeWidth={1.5} className="text-ink-3 shrink-0" />
-              <span className="mono text-[11px] text-ink-1">{formatModelName(modelName)}</span>
+              <span className="mono text-[12px] text-ink-1">{formatModelName(modelName)}</span>
             </span>
           )}
 
           {/* Event count */}
-          <span className="inline-flex items-center gap-1.5" title="Events">
+          <span className="inline-flex items-center gap-1.5" aria-label={`${totalEventCount} events`}>
             <Zap size={13} strokeWidth={1.5} className="text-ink-3 shrink-0" />
-            <span className="mono text-[11px] text-ink-1">{totalEventCount}</span>
+            <span className="mono text-[12px] text-ink-1 tabular-nums">{totalEventCount}</span>
           </span>
 
           {/* Tool call count */}
-          <span className="inline-flex items-center gap-1.5" title="Tool calls">
+          <span className="inline-flex items-center gap-1.5" aria-label={`${toolCallCount} tool calls`}>
             <Wrench size={13} strokeWidth={1.5} className="text-ink-3 shrink-0" />
-            <span className="mono text-[11px] text-ink-1">{toolCallCount}</span>
+            <span className="mono text-[12px] text-ink-1 tabular-nums">{toolCallCount}</span>
           </span>
 
           {/* Avg gap */}
-          <span className="inline-flex items-center gap-1.5" title="Average gap between events">
+          <span className="inline-flex items-center gap-1.5" aria-label={`Average gap: ${formatGap(avgGap)}`}>
             <Clock size={13} strokeWidth={1.5} className="text-ink-3 shrink-0" />
-            <span className="mono text-[11px] text-ink-1">{formatGap(avgGap)}</span>
+            <span className="mono text-[12px] text-ink-1 tabular-nums">{formatGap(avgGap)}</span>
           </span>
         </div>
 
         <button
+          type="button"
           onClick={onClose}
-          className="text-ink-3 hover:text-ink-1 transition-colors p-0.5 rounded-[10px]"
-          title="Remove this swim lane"
+          className="text-ink-3 hover:text-ink-1 transition-colors p-0.5 rounded-[10px] cursor-pointer"
+          aria-label={`Remove ${appName} swim lane`}
         >
           <X size={15} strokeWidth={1.5} />
         </button>

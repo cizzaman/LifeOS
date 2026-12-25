@@ -1,10 +1,10 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { wikiPageUrl } from "@/lib/wiki-links";
-import { Copy, Link as LinkIcon } from "lucide-react";
-import { Marker, type Dim } from "@/components/ui/chrome";
+import { Copy, Check, Link as LinkIcon } from "lucide-react";
+import { Marker, InfoTip, type Dim } from "@/components/ui/chrome";
 import { cn } from "@/lib/utils";
 
 interface Backlink {
@@ -17,7 +17,7 @@ interface WikiMetaProps {
   title: string;
   category: string;
   tags?: string[];
-  quality?: number;
+  quality?: number | null;
   lastModified?: string;
   wordCount?: number;
   backlinks?: Backlink[];
@@ -31,9 +31,14 @@ interface WikiMetaProps {
 }
 
 function qualityDim(q: number): Dim {
-  if (q >= 7) return "ok";
-  if (q >= 4) return "warn";
+  const normalized = q <= 1 ? q * 10 : q;
+  if (normalized >= 7) return "ok";
+  if (normalized >= 4) return "warn";
   return "err";
+}
+
+function formatQuality(q: number): string {
+  return q <= 1 ? `${Math.round(q * 100)}%` : `${q}/10`;
 }
 
 function readingTime(words: number): string {
@@ -85,9 +90,17 @@ export default function WikiMeta({
   className,
 }: WikiMetaProps) {
   void _title;
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyPath = () => {
+    if (!filePath) return;
+    navigator.clipboard.writeText(filePath);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
 
   return (
-    <aside className={cn("w-56 shrink-0 border-l border-line-2 bg-[color:var(--panel)] overflow-y-auto h-[calc(100vh-3.5rem)] p-4 space-y-5", className)}>
+    <aside className={cn("w-56 shrink-0 border-l border-line-2 bg-[color:var(--panel)] overflow-y-auto h-full p-4 space-y-5", className)}>
       {/* Category */}
       <div className="label-caps text-ink-1">{category.replace("-", " ")}</div>
 
@@ -135,11 +148,22 @@ export default function WikiMeta({
       )}
 
       {/* Quality (knowledge notes only) */}
-      {quality !== undefined && (
-        <MetaBlock label="Quality">
+      {quality !== undefined && quality !== null && (
+        <MetaBlock
+          label={
+            <span className="inline-flex items-center gap-1">
+              <span>Quality</span>
+              <InfoTip
+                size="sm"
+                title="Note quality"
+                text="Completeness and curation score (0–10 or percentage) stored in the note's frontmatter."
+              />
+            </span>
+          }
+        >
           <div className="flex items-center gap-2">
             <Marker dim={qualityDim(quality)} />
-            <span className="mono text-[13px] text-ink-1">{quality}/10</span>
+            <span className="mono text-[13px] text-ink-1">{formatQuality(quality)}</span>
           </div>
         </MetaBlock>
       )}
@@ -168,7 +192,7 @@ export default function WikiMeta({
         <MetaBlock label="Tags">
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {tags.map((tag) => (
-              <span key={tag} className="mono text-[10px] uppercase tracking-[0.1em] text-ink-2">
+              <span key={tag} className="mono text-[12px] uppercase tracking-[0.08em] text-ink-2">
                 {tag}
               </span>
             ))}
@@ -193,12 +217,17 @@ export default function WikiMeta({
       {filePath && (
         <div>
           <button
-            onClick={() => navigator.clipboard.writeText(filePath)}
-            className="flex items-center gap-1.5 text-xs text-ink-3 hover:text-ink-1 transition-colors"
+            type="button"
+            onClick={handleCopyPath}
+            className="flex items-center gap-1.5 text-xs text-ink-3 hover:text-ink-1 transition-colors cursor-pointer"
             title="Copy file path"
           >
-            <Copy className="w-3 h-3" strokeWidth={1.5} />
-            <span>Copy path</span>
+            {copied ? (
+              <Check className="w-3 h-3" strokeWidth={1.5} />
+            ) : (
+              <Copy className="w-3 h-3" strokeWidth={1.5} />
+            )}
+            <span>{copied ? "Copied path" : "Copy path"}</span>
           </button>
         </div>
       )}

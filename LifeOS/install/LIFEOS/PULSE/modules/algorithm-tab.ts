@@ -306,9 +306,10 @@ async function chainHash(): Promise<string> {
 /* ── Inference ── */
 
 async function inference(level: "low" | "high", system: string, user: string, timeoutMs: number): Promise<string | null> {
+  // Pass large user prompt via stdin (--user-stdin) to avoid Linux MAX_ARG_STRLEN (128 KiB) E2BIG.
   const proc = Bun.spawn(
-    ["bun", INFERENCE, "--level", level, "--timeout", String(timeoutMs), system, user],
-    { stdout: "pipe", stderr: "pipe" },
+    ["bun", INFERENCE, "--level", level, "--timeout", String(timeoutMs), "--user-stdin", system],
+    { stdin: new Blob([user]), stdout: "pipe", stderr: "pipe" },
   );
   const [out, err, code] = await Promise.all([
     new Response(proc.stdout).text(),

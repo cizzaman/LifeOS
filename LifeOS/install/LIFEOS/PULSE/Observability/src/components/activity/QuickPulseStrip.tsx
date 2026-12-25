@@ -82,7 +82,7 @@ export default function QuickPulseStrip({ pulses }: QuickPulseStripProps) {
           {pulses.length} rating{pulses.length > 1 ? "s" : ""} in the last 24h
           {last.message ? ` — “${last.message}”` : ""}
         </span>
-        <span className="mono text-[11px] text-ink-3 ml-auto">{formatRelative(last.timestamp)}</span>
+        <span className="mono text-[12px] text-ink-3 ml-auto tabular-nums">{formatRelative(last.timestamp)}</span>
       </div>
     );
   }
@@ -99,10 +99,10 @@ export default function QuickPulseStrip({ pulses }: QuickPulseStripProps) {
         {/* Mood + Score */}
         <div className="flex items-center gap-3 shrink-0">
           <div className="flex items-baseline gap-1">
-            <span className="mono text-[20px] leading-none text-ink-1">
+            <span className="mono text-[20px] leading-none text-ink-1 tabular-nums">
               {avg.toFixed(1)}
             </span>
-            <span className="mono text-[11px] text-ink-3">/10</span>
+            <span className="mono text-[12px] text-ink-3">/10</span>
           </div>
           <div className="flex flex-col gap-1">
             <span className="label-caps leading-none">
@@ -131,22 +131,22 @@ export default function QuickPulseStrip({ pulses }: QuickPulseStripProps) {
                 style={{ height: "100%" }}
               >
                 <div
-                  className="w-2.5 border border-[color:var(--accent-blue)] bg-[color:var(--primary-soft)] hover:bg-[color:var(--accent-blue)] transition-colors cursor-default"
+                  className="w-2.5 border border-[color:var(--primary)] bg-[color:var(--primary-soft)] hover:bg-[color:var(--primary)] transition-colors cursor-default"
                   style={{
                     height: `${heightPct}%`,
                     animation: i === pulses.length - 1 ? "bar-grow 300ms ease-out" : undefined,
                   }}
                 />
                 {/* Hover tooltip */}
-                <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-3 py-2 rounded-[10px] bg-surface-1 border border-line-3 text-xs text-ink-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 min-w-[180px] max-w-[280px]">
+                <div className="viz-tooltip absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-20 min-w-[180px] max-w-[280px]">
                   <div className="flex items-center gap-2 mb-0.5">
-                    <span className="mono text-[13px] text-ink-1">
+                    <span className="mono text-[13px] text-ink-1 tabular-nums">
                       {pulse.value}/10
                     </span>
-                    <span className="mono text-ink-3 text-[11px]">{formatTime(pulse.timestamp)}</span>
+                    <span className="mono text-ink-3 text-[12px] tabular-nums">{formatTime(pulse.timestamp)}</span>
                   </div>
                   {pulse.message && (
-                    <div className="text-ink-2 text-[13px] leading-snug line-clamp-2">
+                    <div className="text-ink-2 text-[13px] leading-snug">
                       {pulse.message}
                     </div>
                   )}
@@ -163,15 +163,15 @@ export default function QuickPulseStrip({ pulses }: QuickPulseStripProps) {
         <div className="flex flex-col gap-0.5 shrink-0 text-right">
           <div className="flex items-center justify-end gap-2">
             <span className="label-caps text-ink-3">Range</span>
-            <span className="mono text-[11px] text-ink-2">{lo}–{hi}</span>
+            <span className="mono text-[12px] text-ink-2 tabular-nums">{lo}–{hi}</span>
           </div>
           <div className="flex items-center justify-end gap-2">
             <span className="label-caps text-ink-3">Count</span>
-            <span className="mono text-[11px] text-ink-2">{pulses.length}</span>
+            <span className="mono text-[12px] text-ink-2 tabular-nums">{pulses.length}</span>
           </div>
           <div className="flex items-center justify-end gap-2">
             <span className="label-caps text-ink-3">Span</span>
-            <span className="mono text-[11px] text-ink-2">{timeRange}</span>
+            <span className="mono text-[12px] text-ink-2 tabular-nums">{timeRange}</span>
           </div>
         </div>
       </div>

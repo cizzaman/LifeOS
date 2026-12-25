@@ -11,7 +11,10 @@ import {
   StatTile,
   Pill,
   TabBar,
+  InfoTip,
+  Marker,
   type TabSpec,
+  type TechDetailSection,
 } from "@/components/ui/chrome";
 
 interface HealthFile {
@@ -191,16 +194,19 @@ function SupplementsTab({ sections }: { sections: Section[] }) {
           dim="health"
           label="Tracked"
           value={<span data-sensitive>{items.length}</span>}
+          tip="Total supplement entries parsed from your supplements file with a Dose or Category field."
         />
         <StatTile
           dim="health"
           label="Daily"
           value={<span data-sensitive>{daily}</span>}
+          tip="Supplements whose cadence specifies daily intake."
         />
         <StatTile
           dim="health"
           label="Categories"
           value={<span data-sensitive>{categories.length}</span>}
+          tip="Distinct supplement groups such as Foundational, Longevity, Nootropic, Allergy, or Rx."
         />
       </div>
 
@@ -255,11 +261,19 @@ function OverviewTab({ files }: { files: HealthFile[] }) {
           dim="health"
           label="Tracked Sources"
           value={<span data-sensitive>{files.length}</span>}
+          tip="Total private health markdown files indexed across lab panels, training, nutrition, and history."
         />
         <StatTile
           dim="health"
           label="Lab Panels"
           value={<span data-sensitive>{labs.length}</span>}
+          tip="Structured bloodwork and biomarker reports stored as lab_results_* files."
+        />
+        <StatTile
+          dim="health"
+          label="Core Records"
+          value={<span data-sensitive>{nonLabs.length}</span>}
+          tip="Ongoing reference files covering metrics, fitness, nutrition, conditions, medications, and providers."
         />
       </div>
 
@@ -269,9 +283,14 @@ function OverviewTab({ files }: { files: HealthFile[] }) {
 
       {labs.length > 0 && (
         <section>
-          <h2 className="label-caps mb-4">
-            Lab Panels
-          </h2>
+          <div className="flex items-center gap-2 mb-4">
+            <h2 className="label-caps">Lab Panels</h2>
+            <InfoTip
+              size="sm"
+              title="Lab Panels"
+              text="Biomarker panels and lab reports parsed into readable section summaries. Reference ranges and notes stay private behind Observer mode."
+            />
+          </div>
           <div className="prob-grid">
             {labs.map((f) => (
               <FileCard key={f.name} file={f} />
@@ -281,9 +300,14 @@ function OverviewTab({ files }: { files: HealthFile[] }) {
       )}
       {nonLabs.length > 0 && (
         <section>
-          <h2 className="label-caps mb-4">
-            Core Files
-          </h2>
+          <div className="flex items-center gap-2 mb-4">
+            <h2 className="label-caps">Core Files</h2>
+            <InfoTip
+              size="sm"
+              title="Core Health Files"
+              text="Personal health context files covering baseline metrics, training logs, nutrition plans, medical history, medications, and care providers."
+            />
+          </div>
           <div className="prob-grid">
             {nonLabs.map((f) => (
               <FileCard key={f.name} file={f} />
@@ -294,6 +318,22 @@ function OverviewTab({ files }: { files: HealthFile[] }) {
     </div>
   );
 }
+
+const HEALTH_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Privacy & Observer Mode",
+    body: "All health records, lab sections, and supplement entries carry data-sensitive attributes. Toggling Observer Mode blurs every value on screen for safe screen sharing.",
+  },
+  {
+    heading: "Data Sources",
+    body: "Reads markdown files from your private HEALTH directory. Lab panels are detected by the lab_results_ filename prefix; supplements are parsed from structured Dose, Category, Cadence, Purpose, and Status fields.",
+    mono: "~/.claude/LIFEOS/USER/HEALTH/\nGET /api/life/health",
+  },
+  {
+    heading: "Shortcuts & Navigation",
+    body: "Press 1 for Overview or 2 for Supplements. The active tab syncs to the URL hash (#overview, #supplements).",
+  },
+];
 
 export default function HealthPage() {
   const [data, setData] = useState<HealthData | null>(null);
@@ -336,9 +376,17 @@ export default function HealthPage() {
   if (error) {
     return (
       <PageShell>
+        <PageHeader
+          title="Health"
+          art="health"
+          subtitle="Labs, training, nutrition, and supplements in one private view."
+          help="Private hub for lab panels, fitness notes, nutrition records, and your supplement stack."
+          techEyebrow="Health Data & Privacy"
+          techSections={HEALTH_TECH_SECTIONS}
+        />
         <Panel>
           <h2 className="flex items-center gap-2 label-caps text-ink-1 mb-2">
-            <span className="fig-key" style={{ color: "var(--err)" }} aria-hidden />
+            <Marker dim="err" />
             Failed to load health
           </h2>
           <p className="text-sm text-ink-2">{error}</p>
@@ -346,7 +394,21 @@ export default function HealthPage() {
       </PageShell>
     );
   }
-  if (!data) return <div className="p-8 text-sm text-ink-3">Loading Health...</div>;
+  if (!data) {
+    return (
+      <PageShell>
+        <PageHeader
+          title="Health"
+          art="health"
+          subtitle="Labs, training, nutrition, and supplements in one private view."
+          help="Private hub for lab panels, fitness notes, nutrition records, and your supplement stack."
+          techEyebrow="Health Data & Privacy"
+          techSections={HEALTH_TECH_SECTIONS}
+        />
+        <div className="text-sm text-ink-3">Loading Health…</div>
+      </PageShell>
+    );
+  }
 
   const files = (data.files || [])
     .slice()
@@ -357,7 +419,11 @@ export default function HealthPage() {
     <PageShell>
       <PageHeader
         title="Health"
-        subtitle="Labs, fitness, nutrition, and supplements — fully private. Press 1/2 to switch tabs."
+        art="health"
+        subtitle="Labs, training, nutrition, and supplements in one private view."
+        help="Private hub for lab panels, fitness notes, nutrition records, and your supplement stack. All values blur automatically when Observer Mode is enabled."
+        techEyebrow="Health Data & Privacy"
+        techSections={HEALTH_TECH_SECTIONS}
         actions={<FreshnessIndicator freshness={data.freshness} />}
       />
 

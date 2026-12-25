@@ -12,6 +12,8 @@ import {
   Panel,
   StatTile,
   Pill,
+  ColumnTip,
+  type TechDetailSection,
 } from "@/components/ui/chrome";
 
 interface ArbolWorker {
@@ -30,10 +32,44 @@ interface ArbolDetail {
 }
 
 const TYPE_CONFIG = {
-  action: { label: "Action", prefix: "A_" },
-  pipeline: { label: "Pipeline", prefix: "P_" },
-  flow: { label: "Flow", prefix: "F_" },
+  action: {
+    label: "Action",
+    prefix: "A_",
+    tip: "Single-purpose Cloudflare Workers (prefixed A_) that perform one discrete unit of work.",
+  },
+  pipeline: {
+    label: "Pipeline",
+    prefix: "P_",
+    tip: "Chained Cloudflare Workers (prefixed P_) that pass structured output through sequential steps.",
+  },
+  flow: {
+    label: "Flow",
+    prefix: "F_",
+    tip: "Scheduled source-to-destination Workers (prefixed F_) triggered automatically on cron intervals.",
+  },
 } as const;
+
+const ARBOL_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Actions (A_)",
+    body: "Focused, single-step Cloudflare Workers that execute one well-defined cloud task and return structured output.",
+    mono: "Prefix: _A_<name>",
+  },
+  {
+    heading: "Pipelines (P_)",
+    body: "Multi-stage sequences that compose individual actions together so output from one step feeds directly into the next.",
+    mono: "Prefix: _P_<name>",
+  },
+  {
+    heading: "Flows (F_)",
+    body: "Cron-scheduled source-to-destination systems running unattended in the cloud, including hourly attack-surface scans.",
+    mono: "Prefix: _F_<name>",
+  },
+  {
+    heading: "Inspection & manifests",
+    body: "Worker inventories are discovered via /api/wiki/arbol. Clicking any worker opens its wrangler.jsonc deployment config and src/index.ts entry point.",
+  },
+];
 
 // ── Security scan status strip (compact; links to the full Security view) ──
 // Same private, runtime-only source as the Security page. Shows at-a-glance scan health
@@ -103,8 +139,13 @@ function ArbolLanding({
   return (
     <PageShell>
       <PageHeader
+        art="arbol"
         title="Arbol"
-        subtitle="Cloud execution on Cloudflare Workers — actions (single units of work), pipelines (chained sequences), and flows (scheduled source-to-destination systems)."
+        subtitle="Scheduled background flows and automated cloud jobs."
+        help="Browse deployed Cloudflare Workers grouped into single-step actions, chained pipelines, and scheduled flows."
+        techTitle="Arbol — Cloud Execution Mesh"
+        techEyebrow="Cloudflare Workers"
+        techSections={ARBOL_TECH_SECTIONS}
         actions={<Pill>cloud mesh</Pill>}
       />
 
@@ -120,11 +161,15 @@ function ArbolLanding({
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <StatTile label="Total" value={workers.length} />
+        <StatTile
+          label="Total"
+          value={workers.length}
+          tip="Total deployed Cloudflare Workers across actions, pipelines, and scheduled flows."
+        />
         {(["action", "pipeline", "flow"] as const).map((type) => {
           const cfg = TYPE_CONFIG[type];
           const count = type === "action" ? actions : type === "pipeline" ? pipelines : flows;
-          return <StatTile key={type} label={`${cfg.label}s`} value={count} />;
+          return <StatTile key={type} label={`${cfg.label}s`} value={count} tip={cfg.tip} />;
         })}
       </div>
 
@@ -136,7 +181,7 @@ function ArbolLanding({
           return (
             <div key={type} className="flex flex-col gap-3">
               <h2 className="label-caps flex items-center gap-2">
-                {cfg.label}s
+                <ColumnTip label={`${cfg.label}s`} tip={cfg.tip} />
                 <span className="mono text-ink-3">({typeWorkers.length})</span>
               </h2>
               <div className="flex flex-col gap-2">

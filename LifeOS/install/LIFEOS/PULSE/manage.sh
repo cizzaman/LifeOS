@@ -9,23 +9,25 @@ PLIST_DST="$HOME/Library/LaunchAgents/$PLIST_NAME.plist"
 PID_FILE="$PULSE_DIR/state/pulse.pid"
 STATE_FILE="$PULSE_DIR/state/state.json"
 
-# Resolve bun's actual location for the launchd job. The public plist
-# template ships with `__BUN_PATH__` so the job works for both brew users
-# (/opt/homebrew/bin/bun) and curl-installer users (~/.bun/bin/bun).
+# Resolve bun's actual location for the service unit. The template ships with
+# `__BUN_PATH__` so the job works for local installs (~/.local/bin/bun),
+# curl-installer users (~/.bun/bin/bun), and brew users (/opt/homebrew/bin/bun).
 #
 # Order matters. `command -v bun` can resolve to a temporary helper shim
 # inside `/private/tmp/bun-node-*/bun` when this script runs inside `bun
 # install` (the child shell has its own PATH). That path is ephemeral and
-# the launchd job would fail on next boot. Prefer the canonical install
-# locations and fall back to `command -v bun` only if neither exists.
-if [ -x "$HOME/.bun/bin/bun" ]; then
+# the service would fail on next boot. Prefer the canonical install
+# locations and fall back to `command -v bun` only if none exist.
+if [ -x "$HOME/.local/bin/bun" ]; then
+  BUN_PATH="$HOME/.local/bin/bun"
+elif [ -x "$HOME/.bun/bin/bun" ]; then
   BUN_PATH="$HOME/.bun/bin/bun"
 elif [ -x "/opt/homebrew/bin/bun" ]; then
   BUN_PATH="/opt/homebrew/bin/bun"
 elif [ -x "/usr/local/bin/bun" ]; then
   BUN_PATH="/usr/local/bin/bun"
 else
-  BUN_PATH="$(command -v bun || echo "$HOME/.bun/bin/bun")"
+  BUN_PATH="$(command -v bun || echo "$HOME/.local/bin/bun")"
 fi
 
 # OS detection — Linux uses systemd --user, macOS uses launchctl.
@@ -94,7 +96,7 @@ case "$1" in
     if [ -f "$STATE_FILE" ]; then
       echo ""
       echo "Last job runs:"
-      bun -e "
+      "$BUN_PATH" -e "
         const state = JSON.parse(require('fs').readFileSync('$STATE_FILE', 'utf-8'));
         for (const [name, info] of Object.entries(state.jobs)) {
           const ago = Math.round((Date.now() - info.lastRun) / 60000);

@@ -3,9 +3,13 @@
  * Score output against a detailed rubric using an LLM judge
  */
 
+import { join } from 'node:path';
+import { homedir } from 'node:os';
 import { BaseGrader, registerGrader, type GraderContext } from '../Base.ts';
 import type { GraderConfig, GraderResult, LLMRubricParams } from '../../Types/index.ts';
-import { inference, type InferenceLevel } from '../../../../LIFEOS/TOOLS/Inference.ts';
+import type { InferenceLevel } from '../../../../LIFEOS/TOOLS/Inference.ts';
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { inference }: typeof import('../../../../LIFEOS/TOOLS/Inference.ts') = await import(join(process.env.HOME ?? homedir(), '.claude/LIFEOS/TOOLS/Inference.ts'));
 import { judgeLevelForModel } from './JudgeLevel.ts';
 import { readFileSync, existsSync } from 'fs';
 

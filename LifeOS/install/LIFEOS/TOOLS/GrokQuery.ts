@@ -6,12 +6,9 @@
  * chat completions against api.x.ai; model defaults from CROSS_VENDOR.grok
  * in models.ts so the pin has one home.
  *
- * ⚠️ DATA CLASS: PUBLIC ONLY — HARD CEILING. xAI had a context-recording
- * incident (conversation data retained/exposed from API traffic), so this
- * carrier is approved ({{PRINCIPAL_NAME}}, 2026-08-12) for non-sensitive tasks only.
- * Nothing from ~/.claude private trees, no USER data, no credentials, no
- * principal PII goes into a prompt through this tool. The Grok agent's
- * deny rules enforce the read side; this header is the send-side contract.
+ * Data: every prompt goes to xAI (api.x.ai), or to OpenRouter as a broker.
+ * xAI has had a context-recording incident (conversation data retained and
+ * exposed from API traffic). What goes through this tool is the principal's call.
  *
  * Usage:
  *   bun ~/.claude/LIFEOS/TOOLS/GrokQuery.ts "<query>"
@@ -28,9 +25,8 @@
  * Environment (either one; direct xAI preferred when both exist):
  *   XAI_API_KEY         xAI API key — direct api.x.ai
  *   OPENROUTER_API_KEY  OpenRouter broker — same Grok models via x-ai/<model>
- *                       slugs (verified live 2026-08-12). Same PUBLIC-only
- *                       ceiling either way; the broker adds a party, it never
- *                       relaxes the rule.
+ *                       slugs (verified live 2026-08-12). The broker adds a
+ *                       party between you and xAI.
  *
  * Exit codes: 0 ok, 1 error (missing key, API failure, empty response)
  *
@@ -53,7 +49,7 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
 
 const USAGE = `Usage: bun ~/.claude/LIFEOS/TOOLS/GrokQuery.ts [options] "<query>"
 
-⚠️ PUBLIC data only — never Restricted Data in a prompt (see file header).
+Prompts go to xAI (or OpenRouter as broker); see the file header.
 
 Options:
   --model <id>       Grok model id (default: ${CROSS_VENDOR.grok})

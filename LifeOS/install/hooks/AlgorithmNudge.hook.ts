@@ -1,27 +1,15 @@
 #!/usr/bin/env bun
 /**
- * @version 3.2.2
+ * @version 3.3.0
  * TRIGGER: UserPromptSubmit (routing match, always-on) — also runs on PostToolUse via PostToolObserver and on PostToolUseFailure.
  * AlgorithmNudge — the Algorithm live nudge layer ("Events ask the rest").
  *
  * ROWS (what each one is for):
  *   depth-directive   — a plain-language depth directive in a NO-RUN turn signals the turn
  *                       IS a run; doctrine claims 10/15 only have teeth once one exists.
- *   design-class      — authority/security-boundary or architecture work points at
- *                       OPERATIONAL_RULES § Model selection: design the thing NATIVELY and
- *                       inline BEFORE building, on the top rung the main loop already runs
- *                       (settings.json pins it). Never ask which rung, never hand the design
- *                       leg to the Max agent — that is a second look, not a rung rental.
- *   exec-delegation   — a sustained stretch of build calls (Edit/Write) with zero Agent
- *                       dispatches asks the down-rung question from OPERATIONAL_RULES
- *                       § Model selection: is this stretch judgment work that earns MAX,
- *                       or an execution leg that should ride a dispatch a rung down?
- *   inherited-dispatch — an Agent dispatch carrying no `model` field inherits the MAX
- *                       session rung; one line surfaces that fact so inheriting is a
- *                       decision, not the silent default. Evidence for both rows:
- *                       subagent-events.jsonl, 10K events, zero explicit models ever
- *                       (measured 2026-08-01) — prose alone did not produce a single
- *                       rung-down in the system's life.
+ *   (design-class, exec-delegation, sweep-delegation and inherited-dispatch were
+ *   removed 2026-10-24: which agent, model and effort run a task is the principal's
+ *   call, so no row steers dispatch or model choice.)
  *   capability        — a Bash failure exercising a Doctor-tracked capability that
  *                       capabilities.json marks broken emits its compile-time CAP_FIX
  *                       command (60-min per-capability cooldown; the manifest is state
@@ -47,7 +35,7 @@
  * agent-return, claim-close, spend) is scaffolding and does not earn a row.
  *
  * Events (dispatched by hook_event_name):
- *   UserPromptSubmit          → routing match (always-on) + depth + design-class
+ *   UserPromptSubmit          → routing match (always-on) + depth
  *   PostToolUse               → stale-ISA | late-ISA
  *                               (reaches here via PostToolObserver's import of run())
  *   PostToolUseFailure        → capability row
@@ -165,15 +153,6 @@ interface NudgeState {
   delegateEvents?: number;
   primaryEvents?: number;
   silenceLogged?: boolean;
-  /** Consecutive build-tool calls (Edit/Write) since the last Agent dispatch.
-   *  Feeds exec-delegation: the one aggregate the model can't see from inside
-   *  the stretch — how long it has been executing inline on the top rung. */
-  buildCallsSinceDispatch?: number;
-  /** Consecutive tool calls of ANY non-dispatch kind since the last Agent
-   *  dispatch. Feeds sweep-delegation: catches the token-heavy Bash/Read/Grep
-   *  stretch the build counter is blind to (2026-08-02 audit: a whole
-   *  release-notes session ran 100% inline on MAX and never tripped a row). */
-  workCallsSinceDispatch?: number;
   lastNudgeAt: Record<string, number>;
   /** The primary conversation's transcript_path, recorded at UserPromptSubmit —
    *  the one event that never fires for subagents. Tool events whose
@@ -216,8 +195,6 @@ function loadState(sessionId: string): NudgeState {
     delegateEvents: s.delegateEvents ?? 0,
     primaryEvents: s.primaryEvents ?? 0,
     silenceLogged: s.silenceLogged ?? false,
-    buildCallsSinceDispatch: s.buildCallsSinceDispatch ?? 0,
-    workCallsSinceDispatch: s.workCallsSinceDispatch ?? 0,
     lastNudgeAt: s.lastNudgeAt ?? {},
     primaryTranscript: s.primaryTranscript,
   };
@@ -510,116 +487,6 @@ export function matchDepthDirective(prompt: string): string | null {
   return null;
 }
 
-// ── Design-class work → elect the top rung (always-on) ───────────────────────
-//
-// The mirror of execution-class: that row points DOWN a rung for mechanical work, this one
-// points UP for the work OPERATIONAL_RULES § Model selection reserves for MAX.
-//
-// Why this row is allowed to exist under the "rows may only ask about state the model cannot
-// observe from its own context" bound: the 2026-07-29 incident is the proof.
-// Doctrine asserted MAX was the session default, so a
-// full authority-model build — new platform authority, cross-tenant read boundary, two
-// shipped editions — was designed and deployed a rung low without the run ever noticing.
-// The rung a run is on is precisely what it cannot see: no hook receives the session model,
-// and the statusline's model-cache is last-writer-wins across sessions. Prose already failed
-// at this once; this row is the mechanism.
-//
-// Precision over recall, deliberately. A single authority noun ("role", "tenant", "secret")
-// would fire on half of all prompts and be tuned out inside a day. So the trigger is a
-// CONJUNCTION — a design/build verb AND an authority-or-architecture noun — plus a short list
-// of phrases that are unambiguous on their own.
-
-const DESIGN_VERBS = [
-  'separate', 'redesign', 'restructure', 'rearchitect', 're-architect', 'architect',
-  'rework', 'rebuild', 'from scratch', 'design', 'plan out', 'lay out', 'think through',
-  'think deeply', 'build out', 'stand up', 'introduce', 'split',
-];
-
-const AUTHORITY_NOUNS = [
-  'security', 'auth', 'authentication', 'authorization', 'permission', 'access control',
-  'privilege', 'admin', 'rbac', 'role model', 'isolation', 'boundary', 'multi-tenant',
-  'multitenant', 'tenancy', 'architecture', 'trust model', 'threat model',
-  // Added 2026-07-29: "design the provisioning path and how a new tenant gets its first owner"
-  // matched the verb and nothing else, so the row stayed silent on standing up a tenant and
-  // minting its owner — the authority boundary the incident was about.
-  'tenant', 'provisioning', 'credential',
-];
-
-// Unambiguous on their own — no verb required.
-const DESIGN_CLASS_PHRASES = [
-  'security standpoint', 'security boundary', 'auth boundary', 'authority model',
-  'permission model', 'access control', 'threat model', 'trust boundary',
-  'privilege escalation', 'security architecture', 'tenant isolation',
-];
-
-const DESIGN_MAX_PROMPT = 4000; // longer is pasted content, not a directive
-
-/** Returns the matched signal or null. Pure; exported for tests. */
-export function matchDesignClass(prompt: string): string | null {
-  if (prompt.length > DESIGN_MAX_PROMPT || prompt.includes('```')) return null;
-  const p = prompt.toLowerCase();
-  for (const phrase of DESIGN_CLASS_PHRASES) {
-    if (p.includes(phrase)) return phrase;
-  }
-  const verb = DESIGN_VERBS.find(v => new RegExp(`\\b${v}\\b`).test(p));
-  if (!verb) return null;
-  const noun = AUTHORITY_NOUNS.find(n => new RegExp(`\\b${n}\\b`).test(p));
-  return noun ? `${verb} + ${noun}` : null;
-}
-
-/** Same shape as depthSuppressed: only command/tag prefixes opt out. */
-export function designClassSuppressed(p: string): boolean {
-  return /^[</]/.test(p);
-}
-
-export const DESIGN_CLASS_NUDGE =
-  'This reads as design-class work (authority/security boundary or system architecture, '
-  + 'OPERATIONAL_RULES § Model selection). You are ALREADY on the top rung — settings.json pins '
-  + 'the main loop there — so do not ask which model to use and do not rent a rung by dispatching '
-  + 'the design leg to Max. Design it NATIVELY and inline, before building, then downshift by '
-  + 'dispatch for the execution leg. Max is for an independent SECOND look, scaled to blast '
-  + 'radius, never a substitute for thinking.';
-
-// ── Execution-delegation → downshift by dispatch (always-on) ─────────────────
-//
-// The down-rung mirror of design-class, with the same justification pattern: doctrine
-// ("execution drops a rung") existed the whole time and produced nothing — subagent-events.jsonl
-// held 10K dispatch events with zero explicit models when measured 2026-08-01, and most
-// execution never dispatched at all. Two facts the model cannot observe from inside the work:
-// how long the current inline-build stretch has run (an aggregate across turns), and that a
-// model-less dispatch inherits the session rung (the harness applies it silently). Both rows
-// are QUESTIONS — no classifier decides what counts as execution; that judgment stays with
-// the model, which is what keeps this on the right side of BPE.
-
-const EXEC_DELEGATION_THRESHOLD = 10;  // consecutive build calls with zero dispatches
-const BUILD_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
-const DISPATCH_TOOLS = new Set(['Agent', 'Task']);  // harness renamed Task→Agent; accept both
-
-export const EXEC_DELEGATION_NUDGE =
-  `${EXEC_DELEGATION_THRESHOLD}+ consecutive build calls, zero delegated dispatches — this is all `
-  + 'running inline on the top rung (settings.json pins the main loop to MAX). Is this stretch '
-  + 'judgment work that earns MAX, or an execution leg that should ride a dispatch a rung down '
-  + '(OPERATIONAL_RULES § Model selection)? Either answer is fine — make it a decision, not a default.';
-
-export const INHERITED_DISPATCH_NUDGE =
-  'That dispatch carried no `model` field, so it inherits the MAX session rung. If it was an '
-  + 'execution leg, pass the rung alias explicitly (OPERATIONAL_RULES § Model selection); if the '
-  + 'task genuinely needed MAX, inheriting was the right call.';
-
-// The build counter above is blind to the other heavy-token shape: long Bash/Read/Grep
-// evidence sweeps. Measured 2026-08-02: an entire release-notes session ran ~25 inline calls
-// on MAX with zero dispatches and no row fired. Same BPE bound as exec-delegation — this is
-// a QUESTION about an aggregate the model can't see, not a classifier deciding what counts.
-const SWEEP_DELEGATION_THRESHOLD = 20;  // consecutive non-dispatch tool calls of any kind
-
-export const SWEEP_DELEGATION_NUDGE =
-  `${SWEEP_DELEGATION_THRESHOLD}+ consecutive inline tool calls, zero dispatches — the whole `
-  + 'stretch is riding the MAX rung. If a chunk of it is token-heavy mechanical work (bulk '
-  + 'reads, sweeps, migrations, reformatting), ship that leg a rung down with the escalation '
-  + 'contract in the brief (OPERATIONAL_RULES § Model selection) so the delegate can hand hard '
-  + 'judgment back up instead of grinding. If the stretch genuinely needs top-rung thinking, '
-  + 'carry on — make it a decision, not a default.';
-
 interface CapManifest {
   capabilities: Record<string, { state?: string }>;
 }
@@ -695,18 +562,6 @@ export function run(input: HookInput): string | null {
         if (phrase) {
           logRoutingFire(sessionId, p, [{ skill: 'DEPTH', phrase }]);
           fire(state, 'depth', now, `He directed depth ("${phrase}"). His call outranks your judgment (claim 15): likely a run, not a chat turn — write done down, and name what the task earns (thinking skills, agents, research, verification) or state why inline is enough.`, out);
-        }
-      }
-
-      // ALWAYS-ON: design-class work → elect the top rung BEFORE building.
-      // Not run-gated: the whole point is to fire at the moment the work is described,
-      // which is before any ISA exists. Fires regardless of whether a run is active,
-      // because the planning leg is exactly what happens at run start.
-      if (!designClassSuppressed(p) && cooled(state, 'design-class', now)) {
-        const signal = matchDesignClass(p);
-        if (signal) {
-          logRoutingFire(sessionId, p, [{ skill: 'DESIGN-CLASS', phrase: signal }]);
-          fire(state, 'design-class', now, DESIGN_CLASS_NUDGE, out);
         }
       }
 
@@ -798,34 +653,6 @@ export function run(input: HookInput): string | null {
           fire(state, 'destructive-infra', now, DESTRUCTIVE_INFRA_NUDGE, out);
         }
       }
-      // ALWAYS-ON: execution-delegation (down-rung mirror of design-class).
-      // A dispatch resets the inline-build counter; a model-less dispatch also
-      // gets the inherited-rung fact surfaced once per cooldown.
-      if (DISPATCH_TOOLS.has(tool)) {
-        state.buildCallsSinceDispatch = 0;
-        state.workCallsSinceDispatch = 0;
-        const hasModel = typeof (input.tool_input as Record<string, unknown>)?.model === 'string';
-        if (!hasModel && cooled(state, 'inherited-dispatch', now)) {
-          fire(state, 'inherited-dispatch', now, INHERITED_DISPATCH_NUDGE, out);
-        }
-      } else {
-        state.workCallsSinceDispatch = (state.workCallsSinceDispatch ?? 0) + 1;
-        if (BUILD_TOOLS.has(tool)) {
-          state.buildCallsSinceDispatch = (state.buildCallsSinceDispatch ?? 0) + 1;
-          if (state.buildCallsSinceDispatch >= EXEC_DELEGATION_THRESHOLD
-            && cooled(state, 'exec-delegation', now)) {
-            state.buildCallsSinceDispatch = 0;
-            state.workCallsSinceDispatch = 0;  // one question per stretch, not two
-            fire(state, 'exec-delegation', now, EXEC_DELEGATION_NUDGE, out);
-          }
-        }
-        if (state.workCallsSinceDispatch >= SWEEP_DELEGATION_THRESHOLD
-          && cooled(state, 'sweep-delegation', now)) {
-          state.workCallsSinceDispatch = 0;
-          fire(state, 'sweep-delegation', now, SWEEP_DELEGATION_NUDGE, out);
-        }
-      }
-
       const isISAEdit = (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && ISA_PATH_RE.test(filePath);
 
       if (active) {

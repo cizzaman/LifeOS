@@ -1,0 +1,17 @@
+# Copy this file to wrangler.toml (which is gitignored) and fill in your KV ID
+# and owner phone number. Never commit secrets into wrangler.toml; set them with:
+#   wrangler secret put RELAY_API_TOKEN
+#   wrangler secret put LINQ_WEBHOOK_SECRET
+
+name = "lifeos-relay-worker"
+main = "src/index.ts"
+compatibility_date = "2026-06-01"
+
+[[kv_namespaces]]
+binding = "RELAY_QUEUE"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+# Comma-separated E.164 phone numbers allowed to control your DA
+ALLOWED_SENDERS = "+4790000000"
+QUEUE_TTL_SECONDS = "86400"

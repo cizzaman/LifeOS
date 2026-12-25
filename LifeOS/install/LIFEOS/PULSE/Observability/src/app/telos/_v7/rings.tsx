@@ -80,7 +80,7 @@ export function MicroRing({ s }: MicroRingProps) {
   return (
     <div className="micro">
       <Ring pct={pct} size={44}>
-        <div className="mono" style={{fontSize:11}}>{s.v.toFixed(1)}</div>
+        <div className="mono" style={{fontSize:12}}>{s.v.toFixed(1)}</div>
       </Ring>
       <div className="micro-label">{s.label}</div>
     </div>

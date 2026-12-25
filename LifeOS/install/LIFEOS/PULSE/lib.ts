@@ -5,19 +5,22 @@
  * Extracted from Monitor's proven code, stripped to essentials.
  */
 
-import { parse } from "smol-toml"
 import { join } from "path"
 import { existsSync } from "fs"
 import { rename } from "fs/promises"
 import { modelForEffort } from "../TOOLS/models.ts"
 import { PULSE_BASE } from "./endpoint"
 import { homedir } from "node:os";
+import { emitNotificationSafe } from "./lib/ops-events";
+import { sendOrHoldMail } from "./lib/mailer";
+import { isQuietNow } from "./lib/quiet-hours";
+import { GwsMailTransport } from "./lib/mail-transport";
 
 export { PULSE_BASE }
 
 // ── Types ──
 
-export type OutputTarget = "voice" | "ntfy" | "email" | "log"
+export type OutputTarget = "voice" | "ntfy" | "email" | "bell" | "log"
 
 export type JobSource = "system" | "user"
 
@@ -136,7 +139,7 @@ function resolveEnvVarsDeep<T>(value: T): T {
  * property of the config layer rather than of any one consumer.
  */
 export function parseConfigToml(raw: string): Record<string, unknown> {
-  return resolveEnvVarsDeep(parse(raw) as Record<string, unknown>)
+  return resolveEnvVarsDeep(Bun.TOML.parse(raw) as Record<string, unknown>)
 }
 
 // ── Config Loading ──
@@ -477,13 +480,39 @@ async function dispatchSingle(output: string, target: OutputTarget, jobName: str
           return
         }
         const subject = `LifeOS Pulse: ${jobName}`
+        // Route through the at-most-once mailer & quiet-hours queue whenever
+        // quiet hours (21:00–06:00) are active or LIFEOS_MAIL_TRANSPORT is set.
+        const configuredTransport = process.env.LIFEOS_MAIL_TRANSPORT?.trim()
+        if (configuredTransport || isQuietNow()) {
+          const gwsFallback = !configuredTransport ? new GwsMailTransport() : undefined
+          const res = await sendOrHoldMail(
+            {
+              to: recipient,
+              template: "cron_alert",
+              subject,
+              text: output.slice(0, 50_000),
+            },
+            gwsFallback ? { transport: gwsFallback } : undefined,
+          )
+          if (res.outcome === "held") {
+            log("info", `Email dispatch held until ${res.sendAfter} for ${jobName} (quiet hours)`)
+            emitNotificationSafe({
+              category: "system_notice",
+              title: `Scheduled job ${jobName} notice`,
+              href: "/jobs",
+              severity: "info",
+              source: jobName,
+            })
+          }
+          break
+        }
         // Fail loud when the Google Workspace CLI is absent (public issue #1537,
         // @anikinsasha): `gws` is not bundled with LifeOS, so without this guard
         // the spawn fails with an opaque ENOENT. Email output requires installing
         // and authenticating gws separately.
         const gwsPath = Bun.which("gws") ?? "/opt/homebrew/bin/gws"
         if (!(await Bun.file(gwsPath).exists())) {
-          log("warn", `Email dispatch skipped for ${jobName}: 'gws' CLI not installed — the email output channel requires the Google Workspace CLI (install + auth it, or switch this job's output to log/ntfy/voice)`)
+          log("warn", `Email dispatch skipped for ${jobName}: 'gws' CLI not installed — the email output channel requires the Google Workspace CLI (install + auth it, or switch this job's output to log/ntfy/bell/voice)`)
           return
         }
         const proc = Bun.spawn([gwsPath, "gmail", "+send", "--to", recipient, "--subject", subject, "--body", output.slice(0, 50_000)], {
@@ -494,6 +523,17 @@ async function dispatchSingle(output: string, target: OutputTarget, jobName: str
         // Deadline-raced drain (public issue #1546): same held-pipe hang class
         // as spawnScript/spawnClaude.
         await collectProc(proc, 30_000)
+        break
+      }
+
+      case "bell": {
+        emitNotificationSafe({
+          category: "system_notice",
+          title: `Scheduled job ${jobName} reported output`,
+          href: "/jobs",
+          severity: "info",
+          source: jobName,
+        })
         break
       }
 
@@ -521,7 +561,7 @@ async function dispatchSingle(output: string, target: OutputTarget, jobName: str
       // sent nothing, and still reported the dispatch as a success.
       // ported from public PR #1736, @elhoim
       default:
-        log("error", `Dispatch skipped for ${jobName}: unknown output target "${String(target)}" — valid targets are voice, ntfy, email, log`)
+        log("error", `Dispatch skipped for ${jobName}: unknown output target "${String(target)}" — valid targets are voice, ntfy, email, bell, log`)
         break
     }
   } catch (err) {

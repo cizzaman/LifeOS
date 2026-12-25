@@ -1,0 +1,251 @@
+@font-face { font-family: "Geist"; src: url(fonter/geist.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Geist Mono"; src: url(fonter/geist-mono.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(fonter/plex-mono-400.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(fonter/plex-mono-500.woff2) format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url(fonter/plex-mono-600.woff2) format("woff2"); font-weight: 600 700; font-display: swap; }
+@font-face { font-family: "Departure Mono"; src: url(fonter/departure-mono.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url(fonter/space-grotesk.woff2) format("woff2"); font-weight: 300 700; font-display: swap; }
+[data-stil="terminal"] { --f-grunn: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, 'JetBrains Mono', monospace; --f-tekst: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; --f-tittel: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, 'JetBrains Mono', monospace; --t-vekt: 600; --t-str: 19px; --r-kort: 0px; --r-knapp: 0px; --r-felt: 0px; --ledetekst: ">_"; --felt: transparent; --paa-felt: inherit; }
+[data-stil="terminal"][data-base="mork"] { --bg: #282828; --flate: #2d2b2a; --hevet: #3c3836; --hover: #32302f; --valgt: #3c3836; --linje: #3c3836; --kant: #665c54; --blekk: #ebdbb2; --sterk: #fbf1c7; --dempet: #a89984; --svak: #928374; --aksent: #fe8019; --paa-aksent: #282828; --jobber: #fabd2f; --feil: #ff6f5c; --ferdig: #83a598; --utvalg: #665c54; --s1: #fb4934; --s2: #fabd2f; --s3: #b8bb26; --s4: #83a598; --s5: #d3869b; }
+[data-stil="terminal"][data-base="lys"] { --bg: #fff7ed; --flate: #fffcf7; --hevet: #f7eada; --hover: #f7eada; --valgt: #f3e4d1; --linje: #eadbc9; --kant: #b9a994; --blekk: #292524; --sterk: #1c1917; --dempet: #57534e; --svak: #6b625b; --aksent: #9a5800; --paa-aksent: #fff7ed; --jobber: #855600; --feil: #b42318; --ferdig: #076678; --utvalg: #ddc8a8; --s1: #9d0006; --s2: #b4410c; --s3: #6f6b0d; --s4: #076678; --s5: #955271; }
+[data-stil="fosfor"] { --f-grunn: 'IBM Plex Mono', ui-monospace, Menlo, monospace; --f-tekst: 'IBM Plex Mono', ui-monospace, Menlo, monospace; --f-tittel: 'Departure Mono', 'Geist Mono', ui-monospace, Menlo, monospace; --t-vekt: 400; --t-str: 22px; --r-kort: 0px; --r-knapp: 0px; --r-felt: 0px; --ledetekst: "$"; --felt: transparent; --paa-felt: inherit; }
+[data-stil="fosfor"][data-base="mork"] { --bg: #07100b; --flate: #0a1710; --hevet: #12281b; --hover: #0e2016; --valgt: #143021; --linje: #1b3b28; --kant: #3a7a53; --blekk: #b4f0c2; --sterk: #e2ffe9; --dempet: #7cc394; --svak: #5fa077; --aksent: #4dff88; --paa-aksent: #04140a; --jobber: #ffc14d; --feil: #ff7566; --ferdig: #8fe8ff; --utvalg: #1f5a38; --s1: #ff9a8f; --s2: #ffd98a; --s3: #8bffb0; --s4: #9fd0ff; --s5: #efc0ff; }
+[data-stil="fosfor"][data-base="lys"] { --bg: #eef5e9; --flate: #fbfdf8; --hevet: #dfecd8; --hover: #e5f0de; --valgt: #d3e6cb; --linje: #c5dabd; --kant: #7fa77c; --blekk: #15301f; --sterk: #08210f; --dempet: #3d5b45; --svak: #54705b; --aksent: #0a6a33; --paa-aksent: #f7fcf4; --jobber: #865200; --feil: #ad2419; --ferdig: #0a5a73; --utvalg: #b7d8ab; --s1: #c43a2d; --s2: #9a6200; --s3: #16803f; --s4: #2a62b5; --s5: #91509e; }
+[data-stil="kommandor"] { --f-grunn: 'IBM Plex Mono', ui-monospace, Menlo, monospace; --f-tekst: 'IBM Plex Mono', ui-monospace, Menlo, monospace; --f-tittel: 'IBM Plex Mono', ui-monospace, Menlo, monospace; --t-vekt: 600; --t-str: 18px; --r-kort: 0px; --r-knapp: 0px; --r-felt: 0px; --ledetekst: "C:\\>"; --felt: transparent; --paa-felt: inherit; }
+[data-stil="kommandor"][data-base="mork"] { --bg: #0a1a6b; --flate: #0d2288; --hevet: #1b36a8; --hover: #152c98; --valgt: #2243bd; --linje: #2d4fbe; --kant: #6fd3ee; --blekk: #e9efff; --sterk: #ffffff; --dempet: #b3c6f2; --svak: #93aae6; --aksent: #ffe14d; --paa-aksent: #0a1a6b; --jobber: #6ff0d0; --feil: #ff9c94; --ferdig: #8fdcff; --utvalg: #2f55d4; --s1: #ffb8b2; --s2: #ffeb8a; --s3: #b0ffc3; --s4: #b4d2ff; --s5: #f7c6ff; }
+[data-stil="kommandor"][data-base="lys"] { --bg: #d9dfe9; --flate: #f3f5f9; --hevet: #e3e8f1; --hover: #e8ecf4; --valgt: #ccd6ea; --linje: #bac5d9; --kant: #1d2f8f; --blekk: #0e1645; --sterk: #050a2c; --dempet: #3a4675; --svak: #515d8a; --aksent: #1a2ea6; --paa-aksent: #ffffff; --jobber: #7d4a00; --feil: #a81f28; --ferdig: #005f75; --utvalg: #b4c4e8; --s1: #c2333c; --s2: #945a00; --s3: #1f7d35; --s4: #2f45c4; --s5: #9443a5; }
+[data-stil="blaakopi"] { --f-grunn: 'IBM Plex Mono', ui-monospace, Menlo, monospace; --f-tekst: 'IBM Plex Mono', ui-monospace, Menlo, monospace; --f-tittel: 'Space Grotesk', system-ui, sans-serif; --t-vekt: 500; --t-str: 21px; --r-kort: 0px; --r-knapp: 0px; --r-felt: 0px; --ledetekst: "→"; --felt: transparent; --paa-felt: inherit; }
+[data-stil="blaakopi"][data-base="mork"] { --bg: #0b2f5c; --flate: #0d376b; --hevet: #15467f; --hover: #113e75; --valgt: #1b5291; --linje: #2b5f98; --kant: #8cbbe6; --blekk: #e8f3ff; --sterk: #ffffff; --dempet: #b4d2ef; --svak: #93b9de; --aksent: #ffd166; --paa-aksent: #0b2f5c; --jobber: #9ff0c2; --feil: #ffa79e; --ferdig: #a5dcff; --utvalg: #2566a8; --s1: #ffc4be; --s2: #ffe09a; --s3: #c0f7d7; --s4: #c0deff; --s5: #eed4ff; }
+[data-stil="blaakopi"][data-base="lys"] { --bg: #f1f6fc; --flate: #ffffff; --hevet: #e2ecf8; --hover: #e9f1fb; --valgt: #d3e3f6; --linje: #c3d7ee; --kant: #4370a5; --blekk: #0d2b52; --sterk: #041c3b; --dempet: #39587f; --svak: #4f6d94; --aksent: #0a56ad; --paa-aksent: #ffffff; --jobber: #8a4d00; --feil: #b02a20; --ferdig: #00647b; --utvalg: #b9d5f4; --s1: #c63f34; --s2: #a06000; --s3: #1f8050; --s4: #1f6cc9; --s5: #8b52a5; }
+[data-stil="avgang"] { --f-grunn: 'Departure Mono', 'Geist Mono', ui-monospace, Menlo, monospace; --f-tekst: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; --f-tittel: 'Departure Mono', 'Geist Mono', ui-monospace, Menlo, monospace; --t-vekt: 400; --t-str: 22px; --r-kort: 3px; --r-knapp: 2px; --r-felt: 3px; --ledetekst: "›"; --felt: transparent; --paa-felt: inherit; }
+[data-stil="avgang"][data-base="mork"] { --bg: #0c0c0a; --flate: #151512; --hevet: #24231e; --hover: #1c1b17; --valgt: #2b2a23; --linje: #2a2922; --kant: #57533f; --blekk: #f3efdf; --sterk: #ffffff; --dempet: #bdb69e; --svak: #958e76; --aksent: #ffd23f; --paa-aksent: #14130d; --jobber: #ffa04a; --feil: #ff7a66; --ferdig: #8fd3ff; --utvalg: #4c481f; --s1: #ff9c8c; --s2: #ffe07a; --s3: #b8f08d; --s4: #b1ceff; --s5: #eec2ff; }
+[data-stil="avgang"][data-base="lys"] { --bg: #f1f1ec; --flate: #ffffff; --hevet: #e6e6de; --hover: #ebebe4; --valgt: #dcdcd1; --linje: #d3d3c8; --kant: #8f8d7c; --blekk: #17170f; --sterk: #000000; --dempet: #4c4b3f; --svak: #626153; --aksent: #12318f; --paa-aksent: #ffffff; --jobber: #8b4a00; --feil: #b02a1e; --ferdig: #005f78; --utvalg: #c9d3f2; --s1: #c43e31; --s2: #a05a00; --s3: #3d7f28; --s4: #2a4bb8; --s5: #8f4ca3; }
+[data-stil="guide"] { --f-grunn: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, 'JetBrains Mono', monospace; --f-tekst: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; --f-tittel: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, 'JetBrains Mono', monospace; --t-vekt: 700; --t-str: 23px; --r-kort: 10px; --r-knapp: 0px; --r-felt: 0px; --ledetekst: ">_"; --felt: #fe8019; --paa-felt: #282828; }
+[data-stil="guide"][data-base="mork"] { --bg: #282828; --flate: #32302f; --hevet: #3c3836; --hover: #3c3836; --valgt: #423d39; --linje: #3c3836; --kant: #504945; --blekk: #ebdbb2; --sterk: #fbf1c7; --dempet: #b5a692; --svak: #9c8d7b; --aksent: #fe8019; --paa-aksent: #282828; --jobber: #fabd2f; --feil: #ff7b69; --ferdig: #83a598; --utvalg: #665c54; --s1: #fb4934; --s2: #fabd2f; --s3: #b8bb26; --s4: #83a598; --s5: #d3869b; }
+[data-stil="guide"][data-base="lys"] { --bg: #fff7ed; --flate: #fffdf9; --hevet: #f7eada; --hover: #f7eada; --valgt: #efdcc3; --linje: #efe0ce; --kant: #dcc9b3; --blekk: #292524; --sterk: #1c1917; --dempet: #57534e; --svak: #6b625b; --aksent: #9a5800; --paa-aksent: #fff7ed; --jobber: #855600; --feil: #b42318; --ferdig: #076678; --utvalg: #ddc8a8; --s1: #9d0006; --s2: #b4410c; --s3: #6f6b0d; --s4: #076678; --s5: #955271; }
+[data-stil="tastatur"] { --f-grunn: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; --f-tekst: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; --f-tittel: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif; --t-vekt: 800; --t-str: 24px; --r-kort: 14px; --r-knapp: 7px; --r-felt: 10px; --ledetekst: "›"; --felt: transparent; --paa-felt: inherit; }
+[data-stil="tastatur"][data-base="mork"] { --bg: #1d2021; --flate: #282828; --hevet: #3c3836; --hover: #32302f; --valgt: #3c3836; --linje: #3a3735; --kant: #504945; --blekk: #ebdbb2; --sterk: #fbf1c7; --dempet: #b3a48f; --svak: #a08f7d; --aksent: #fe8019; --paa-aksent: #1d2021; --jobber: #fabd2f; --feil: #ff6f5c; --ferdig: #83a598; --utvalg: #665c54; --s1: #fb4934; --s2: #fabd2f; --s3: #b8bb26; --s4: #83a598; --s5: #d3869b; }
+[data-stil="tastatur"][data-base="lys"] { --bg: #e4d8c2; --flate: #f0e8d8; --hevet: #fbf6ec; --hover: #f7f0e2; --valgt: #fbf6ec; --linje: #d3c4a8; --kant: #bfad8d; --blekk: #292524; --sterk: #1c1917; --dempet: #544b44; --svak: #5f564e; --aksent: #824800; --paa-aksent: #fffaf2; --jobber: #744900; --feil: #a81e14; --ferdig: #055c6c; --utvalg: #d8c39d; --s1: #9d0006; --s2: #b4410c; --s3: #6f6b0d; --s4: #076678; --s5: #955271; }
+[data-stil="bane"] { --f-grunn: 'Space Grotesk', system-ui, sans-serif; --f-tekst: 'Space Grotesk', system-ui, sans-serif; --f-tittel: 'Space Grotesk', system-ui, sans-serif; --t-vekt: 500; --t-str: 20px; --r-kort: 18px; --r-knapp: 12px; --r-felt: 26px; --ledetekst: ""; --felt: transparent; --paa-felt: inherit; }
+[data-stil="bane"][data-base="mork"] { --bg: #05070d; --flate: #0f1424; --hevet: #161c30; --hover: #141a2c; --valgt: #1a2540; --linje: #1e2740; --kant: #2f3b5c; --blekk: #e9eef8; --sterk: #ffffff; --dempet: #98a4bd; --svak: #7a86a0; --aksent: #7fdcff; --paa-aksent: #05070d; --jobber: #ffa257; --feil: #ff7a63; --ferdig: #7fdcff; --utvalg: #24405e; --s1: #ff9c8a; --s2: #ffd792; --s3: #a0eec0; --s4: #a5caff; --s5: #d0bbff; }
+[data-stil="bane"][data-base="lys"] { --bg: #eef1f7; --flate: #ffffff; --hevet: #e3e9f4; --hover: #e7ecf5; --valgt: #d6e3f3; --linje: #d3dbe9; --kant: #a9b8d1; --blekk: #151b2b; --sterk: #060a16; --dempet: #4d5a75; --svak: #5f6b86; --aksent: #08659a; --paa-aksent: #ffffff; --jobber: #964905; --feil: #ad381f; --ferdig: #08659a; --utvalg: #bcdcf0; --s1: #cf4a2e; --s2: #b75f10; --s3: #238a57; --s4: #3272d0; --s5: #8568da; }
+[data-base="mork"] .st-striper > [data-verdi="rod"] { background: #ff7a70; color: #1c1917; }
+[data-farge="rod"][data-base="mork"] { --aksent: #ff7a70; --paa-aksent: #1c1917; }
+[data-farge="rod"][data-stil="kommandor"][data-base="mork"] { --aksent: #ff7d73; }
+[data-farge="rod"][data-stil="blaakopi"][data-base="mork"] { --aksent: #ff857b; }
+[data-farge="rod"][data-stil="guide"][data-base="mork"] { --aksent: #ff7a70; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="mork"] .st-striper > [data-verdi="gul"] { background: #f3d35b; color: #1c1917; }
+[data-farge="gul"][data-base="mork"] { --aksent: #f3d35b; --paa-aksent: #1c1917; }
+[data-farge="gul"][data-stil="guide"][data-base="mork"] { --aksent: #f3d35b; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="mork"] .st-striper > [data-verdi="gronn"] { background: #a9d15c; color: #1c1917; }
+[data-farge="gronn"][data-base="mork"] { --aksent: #a9d15c; --paa-aksent: #1c1917; }
+[data-farge="gronn"][data-stil="guide"][data-base="mork"] { --aksent: #a9d15c; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="mork"] .st-striper > [data-verdi="bla"] { background: #7cb8ff; color: #1c1917; }
+[data-farge="bla"][data-base="mork"] { --aksent: #7cb8ff; --paa-aksent: #1c1917; }
+[data-farge="bla"][data-stil="guide"][data-base="mork"] { --aksent: #7cb8ff; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="mork"] .st-striper > [data-verdi="rosa"] { background: #ff7eb6; color: #1c1917; }
+[data-farge="rosa"][data-base="mork"] { --aksent: #ff7eb6; --paa-aksent: #1c1917; }
+[data-farge="rosa"][data-stil="guide"][data-base="mork"] { --aksent: #ff7eb6; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="lys"] .st-striper > [data-verdi="rod"] { background: #a82a2a; color: #ffffff; }
+[data-farge="rod"][data-base="lys"] { --aksent: #a82a2a; --paa-aksent: #ffffff; }
+[data-farge="rod"][data-stil="guide"][data-base="lys"] { --aksent: #a82a2a; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="lys"] .st-striper > [data-verdi="gul"] { background: #765c00; color: #ffffff; }
+[data-farge="gul"][data-base="lys"] { --aksent: #765c00; --paa-aksent: #ffffff; }
+[data-farge="gul"][data-stil="guide"][data-base="lys"] { --aksent: #765c00; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="lys"] .st-striper > [data-verdi="gronn"] { background: #456c14; color: #ffffff; }
+[data-farge="gronn"][data-base="lys"] { --aksent: #456c14; --paa-aksent: #ffffff; }
+[data-farge="gronn"][data-stil="guide"][data-base="lys"] { --aksent: #456c14; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-farge="gronn"][data-stil="tastatur"][data-base="lys"] { --aksent: #426813; }
+[data-base="lys"] .st-striper > [data-verdi="bla"] { background: #1d5fa6; color: #ffffff; }
+[data-farge="bla"][data-base="lys"] { --aksent: #1d5fa6; --paa-aksent: #ffffff; }
+[data-farge="bla"][data-stil="guide"][data-base="lys"] { --aksent: #1d5fa6; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+[data-base="lys"] .st-striper > [data-verdi="rosa"] { background: #b0246a; color: #ffffff; }
+[data-farge="rosa"][data-base="lys"] { --aksent: #b0246a; --paa-aksent: #ffffff; }
+[data-farge="rosa"][data-stil="guide"][data-base="lys"] { --aksent: #b0246a; --felt: var(--aksent); --paa-felt: var(--paa-aksent); }
+
+/* Studio på nett: det samme uttrykket som Herdr Studio og Styrhus. Laget av styrhus/design/bygg.py, ikke rett her.
+   Utseendet står på <html data-stil="terminal" data-base="mork">. Alt under .studio er vårt, så en gammel side blir ikke rørt. */
+.studio, .studio *, .studio *::before, .studio *::after { box-sizing: border-box; min-width: 0; }
+.studio {
+  margin: 0; min-height: 100vh; background-color: var(--bg); color: var(--blekk);
+  font: 400 15px/1.55 var(--f-tekst); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; overflow-x: clip;
+}
+.studio ::selection { background: var(--utvalg); }
+.studio a { color: inherit; text-underline-offset: 3px; text-decoration-color: var(--kant); }
+.studio :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--aksent); outline-offset: 2px; }
+.studio :is(h1, h2, h3, p, ul, ol, dl, dd, figure) { margin: 0; padding: 0; }
+.studio ul { list-style: none; }
+.studio [hidden] { display: none !important; }
+
+/* Bunnen ligger bak alt og står stille. */
+:root:is([data-stil="fosfor"]) .studio { background-image: repeating-linear-gradient(to bottom, color-mix(in srgb, var(--blekk) 4%, transparent) 0 1px, transparent 1px 3px); }
+:root:is([data-stil="blaakopi"]) .studio {
+  background-image: linear-gradient(color-mix(in srgb, var(--linje) 55%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--linje) 55%, transparent) 1px, transparent 1px),
+    linear-gradient(color-mix(in srgb, var(--linje) 20%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--linje) 20%, transparent) 1px, transparent 1px);
+  background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+}
+:root:is([data-stil="guide"]) .studio { border-top: 6px solid var(--felt); }
+:root:is([data-stil="bane"]) .studio {
+  background-image: radial-gradient(circle at 12% 18%, var(--dempet) 0 .8px, transparent 1.4px), radial-gradient(circle at 34% 72%, var(--svak) 0 .7px, transparent 1.3px),
+    radial-gradient(circle at 58% 31%, var(--svak) 0 .6px, transparent 1.2px), radial-gradient(circle at 73% 86%, var(--dempet) 0 .7px, transparent 1.3px);
+  background-size: 460px 380px;
+}
+
+/* Rammen: toppfelt, så innholdet i én kolonne. */
+.st-topp { display: flex; align-items: center; gap: 8px 20px; flex-wrap: wrap; padding: 10px max(16px, 3vw); font: 500 13px/1.4 var(--f-grunn); color: var(--dempet); }
+.st-topp > .st-navn { color: var(--sterk); font-weight: 600; text-decoration: none; }
+.st-topp > .st-hoyre { margin-inline-start: auto; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.st-side { width: min(100%, 1080px); margin: 0 auto; padding: 18px 16px 72px; display: grid; gap: 14px; }
+.st-side.bred { width: min(100%, 1440px); }
+
+/* Plassering: øverst er standard. Nederst legger det som venter, det som skjer og skrivelinjen under innholdet, og linjen blir stående. */
+.st-side { reading-flow: grid-order; }
+.st-side > * { order: 5; }
+.st-side > :is(.st-setning, .st-feil) { order: 0; }
+.st-side > .st-to { order: 1; }
+.st-side > .st-linje { order: 2; }
+:root[data-plass="nede"] .st-side > .st-to { order: 8; }
+:root[data-plass="nede"] .st-side > .st-linje { order: 9; position: sticky; bottom: 12px; z-index: 2; }
+:root[data-str="stor"] :is(.st-topp, .st-side, .st-galleri) { zoom: 1.15; }
+
+/* 1. Setningen: hvordan det står til. */
+.st-setning { font: var(--t-vekt) clamp(20px, 2.4vw, 26px)/1.3 var(--f-tittel); color: var(--sterk); text-wrap: balance; }
+.st-setning small { display: block; margin-top: 4px; font: 400 14px/1.5 var(--f-tekst); color: var(--dempet); }
+
+/* 2. Venter på deg, og det som skjer. */
+.st-to { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.st-to:not(:has(> :not([hidden]) ~ :not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .st-to { grid-template-columns: minmax(0, 1fr); } }
+
+.st-boks, .st-kort { background: var(--flate); border: 1px solid var(--linje); border-radius: var(--r-kort); }
+:root:is([data-stil="kommandor"]) :is(.st-boks, .st-kort) { border: 3px double var(--kant); }
+:root:is([data-stil="blaakopi"]) :is(.st-boks, .st-kort) { border-color: var(--kant); }
+:root:is([data-stil="kommandor"]) .st-kort { box-shadow: 8px 8px 0 color-mix(in srgb, #000 34%, transparent); }
+:root:is([data-stil="tastatur"]) .st-kort { box-shadow: 0 1px 0 var(--linje), 0 6px 18px color-mix(in srgb, #000 14%, transparent); }
+:root:is([data-stil="guide"], [data-stil="bane"]) .st-kort { box-shadow: 0 18px 48px color-mix(in srgb, #000 26%, transparent); }
+.st-kort { padding: 18px 20px; display: grid; gap: 12px; }
+.st-kort > :is(h2, h3) { font: var(--t-vekt) var(--t-str)/1.3 var(--f-tittel); color: var(--sterk); text-wrap: balance; }
+:root:is([data-stil="guide"]) .st-kort > h2:first-child { margin: -18px -20px 0; padding: 14px 20px; background: var(--felt); color: var(--paa-felt); border-radius: var(--r-kort) var(--r-kort) 0 0; }
+
+.st-boks { padding-bottom: 5px; }
+.st-boks > header { display: flex; align-items: baseline; gap: 10px; padding: 9px 14px 7px; font: 500 13px/1.4 var(--f-grunn); color: var(--dempet); }
+.st-boks > header > :last-child:not(:first-child) { margin-inline-start: auto; }
+
+/* En rad: tilstand, hva det er, og høyst ett ord til høyre. */
+.st-rad { display: grid; grid-template-columns: auto minmax(0, 1fr) fit-content(42%); align-items: baseline; gap: 2px 10px; width: 100%; padding: 6px 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; text-decoration: none; }
+.st-rad > :nth-child(2) { overflow-wrap: anywhere; }
+.st-rad > :nth-child(3):not(small) { color: var(--dempet); font-size: 13px; text-align: end; }
+.st-rad > small { grid-column: 2 / -1; color: var(--dempet); font-size: 13px; }
+/* Går teksten over to linjer, står merket ved den første. */
+.st-rad > .st-merke { align-self: baseline; }
+:is(a, button, summary).st-rad { cursor: pointer; }
+:is(a, button, summary).st-rad:hover, .st-rad[aria-selected="true"], .st-rad[aria-current="true"] { background: var(--hover); }
+.st-liste > * + * { border-top: 1px solid var(--linje); }
+
+/* Tilstanden sies med form og farge, og alltid med et ord ved siden av eller i aria-label. */
+.st-merke { width: 8px; height: 8px; display: inline-block; flex: none; align-self: center; background: var(--svak); }
+:root:is([data-stil="bane"]) .st-merke, :root:is([data-stil="avgang"]) .st-merke { border-radius: 50%; }
+.st-merke.venter { background: var(--aksent); }
+.st-merke.jobber { background: var(--jobber); }
+.st-merke:is(.ok, .ferdig) { background: transparent; box-shadow: inset 0 0 0 2px var(--ferdig); }
+.st-merke.feil { background: var(--feil); clip-path: polygon(50% 0, 100% 100%, 0 100%); border-radius: 0; }
+.st-merke:is(.av, .sover) { background: transparent; box-shadow: inset 0 0 0 1px var(--svak); }
+
+/* 3. Skrivelinjen. Samme sted på alle sider. */
+.st-linje { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; background: var(--flate); border: 1px solid var(--kant); border-radius: var(--r-felt); }
+.st-linje:focus-within { border-color: var(--aksent); }
+.st-linje::before { content: var(--ledetekst); color: var(--aksent); font: 500 15px/1 var(--f-grunn); }
+.st-linje > input { flex: 1; min-height: 44px; border: 0; background: none; color: var(--sterk); font: 400 16px/1.4 var(--f-tekst); outline: none !important; }
+.studio ::placeholder { color: var(--svak); opacity: 1; }
+
+/* Faner bortover, aldri seksjoner nedover. */
+.st-faner { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--linje); font: 500 14px/1.4 var(--f-grunn); }
+.st-faner > * { flex: none; padding: 10px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--dempet); font: inherit; text-decoration: none; cursor: pointer; }
+.studio .st-faner > a { color: var(--dempet); }
+.studio .st-faner > *:hover { color: var(--sterk); }
+.studio .st-faner > :is([aria-selected="true"], [aria-current="page"]) { color: var(--sterk); border-bottom-color: var(--aksent); }
+.st-faner b { font-weight: 500; color: var(--aksent); }
+.studio .st-faner > *:focus-visible { outline-offset: -2px; }
+
+/* Knapper. Høyst én hovedknapp, og den svarer på det som venter. */
+.st-knapp { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid var(--linje); border-radius: var(--r-knapp); background: transparent; color: var(--blekk); font: 500 14px/1.2 var(--f-grunn); text-decoration: none; cursor: pointer; }
+.st-knapp:hover { background: var(--hover); }
+.st-knapp:disabled { opacity: .5; cursor: default; }
+:root:is([data-stil="terminal"]) .st-knapp:not(.hoved) { border-color: transparent; padding-inline: 6px; }
+:root:is([data-stil="terminal"]) .st-knapp:not(.hoved)::before { content: "[" / ""; color: var(--svak); }
+:root:is([data-stil="terminal"]) .st-knapp:not(.hoved)::after { content: "]" / ""; color: var(--svak); }
+:root:is([data-stil="guide"]) .st-knapp:not(.hoved) { border-color: transparent; background: var(--hevet); }
+:root:is([data-stil="tastatur"]) .st-knapp { box-shadow: inset 0 -2px 0 color-mix(in srgb, currentColor 30%, transparent); background: var(--hevet); }
+.studio .st-knapp.hoved { background: var(--aksent); border-color: var(--aksent); color: var(--paa-aksent); }
+.studio .st-knapp.hoved:hover { filter: brightness(1.06); }
+.studio .st-knapp.stille { border-color: transparent; background: none; box-shadow: none; color: var(--dempet); }
+.st-knapper { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (pointer: coarse) { .st-knapp, .st-faner > *, :is(a, button, summary).st-rad { min-height: 44px; } :is(a, button, summary).st-rad { align-content: center; } }
+
+.studio kbd { padding: 1px 5px; border: 1px solid var(--linje); border-radius: 3px; font: 500 12px/1.4 var(--f-grunn); color: var(--dempet); }
+:root:is([data-stil="fosfor"]) .studio kbd { border-color: transparent; background: var(--hevet); color: var(--blekk); }
+:root:is([data-stil="tastatur"]) .studio kbd { border-bottom-width: 2px; background: var(--hevet); }
+:root:is([data-stil="bane"]) .studio kbd { border-color: transparent; }
+
+.studio .st-knapp.hoved kbd { border-color: color-mix(in srgb, currentColor 45%, transparent); background: transparent; color: inherit; }
+.st-brikke { display: inline-block; padding: 1px 7px; border: 1px solid var(--linje); border-radius: var(--r-knapp); font: 500 12px/1.5 var(--f-grunn); color: var(--dempet); white-space: nowrap; }
+.st-brikke.aksent { border-color: transparent; background: color-mix(in srgb, var(--aksent) 18%, transparent); color: var(--aksent); }
+.st-brikke.feil { border-color: transparent; background: color-mix(in srgb, var(--feil) 18%, transparent); color: var(--feil); }
+.st-maaler { height: 6px; background: var(--hevet); border-radius: var(--r-knapp); overflow: hidden; }
+.st-maaler > i { display: block; height: 100%; background: var(--ferdig); }
+.st-maaler > i.lite { background: var(--jobber); }
+.st-maaler > i.tomt { background: var(--feil); }
+.st-tall { font: var(--t-vekt) 28px/1.1 var(--f-tittel); color: var(--sterk); }
+.st-dempet { color: var(--dempet); }
+.studio .st-tomt { padding: 14px; color: var(--dempet); }
+.studio .st-feil { padding: 8px 14px; border: 1px solid var(--feil); border-radius: var(--r-kort); color: var(--feil); font-size: 14px; }
+
+.st-rull { overflow-x: auto; }
+.st-tabell { width: 100%; border-collapse: collapse; font-size: 14px; }
+.st-tabell th { padding: 8px 12px; border-bottom: 1px solid var(--kant); font: 500 13px/1.4 var(--f-grunn); color: var(--dempet); text-align: start; vertical-align: bottom; }
+.st-tabell td { padding: 8px 12px; border-bottom: 1px solid var(--linje); vertical-align: top; }
+.st-tabell :is(th, td).tall { text-align: end; }
+.st-tabell tbody tr:hover { background: var(--hover); }
+
+/* Dypdykket: samme sted, ett trykk unna. */
+.st-dypp > summary { list-style: none; cursor: pointer; }
+.st-dypp > summary::-webkit-details-marker { display: none; }
+.st-dypp[open] > summary { background: var(--hover); }
+.st-dypp > :not(summary) { padding: 10px 14px 14px; }
+.st-kort > .st-dypp > summary { margin-inline: -14px; width: auto; }
+.st-kort > .st-dypp > :not(summary) { padding-inline: 4px; }
+
+/* Paletten fra Herdr: fem striper. Liten viser den utseendets egne farger i galleriet, og på knappen «Innstillinger» når han har valgt det der. */
+.st-palett { display: inline-block; flex: none; width: 15px; height: 11px; background: linear-gradient(90deg, var(--p1, #ff7a70) 20%, var(--p2, #f3d35b) 0 40%, var(--p3, #a9d15c) 0 60%, var(--p4, #7cb8ff) 0 80%, var(--p5, #ff7eb6) 0); }
+:root:not([data-knapp="striper"]) [data-innstillinger] > .st-palett { display: none; }
+/* Stor er den selve valget. Stripen man peker på eller har valgt, vider seg ut og sier hva den heter. */
+.st-striper { display: flex; flex: 0 1 270px; border-radius: var(--r-knapp); overflow: hidden; }
+.st-striper > button { flex: 1 1 0; min-height: 36px; padding: 0; border: 0; font: 600 13px/1 var(--f-grunn); cursor: pointer; }
+.st-striper > button > span { visibility: hidden; }
+.st-striper > button:is(:hover, :focus-visible, [aria-checked="true"]) { flex-grow: 2.4; }
+.st-striper > button:is(:hover, :focus-visible, [aria-checked="true"]) > span { visibility: visible; }
+.st-striper > button[aria-checked="true"] { box-shadow: inset 0 -4px 0 currentColor; }
+.studio .st-striper > button:focus-visible { outline: 2px solid currentColor; outline-offset: -5px; }
+@media (pointer: coarse) { .st-striper { flex-basis: 100%; } .st-striper > button { min-height: 44px; } }
+
+/* Galleriet med de åtte utseendene. */
+.st-galleri { width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow: auto; padding: 18px; border: 1px solid var(--kant); border-radius: var(--r-kort); background: var(--flate); color: var(--blekk); }
+.st-galleri::backdrop { background: rgb(0 0 0 / .55); }
+.st-galleri > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 14px; font: 500 14px/1.4 var(--f-grunn); }
+.st-galleri > header > strong { color: var(--sterk); margin-inline-end: auto; }
+.st-valg { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 8px 14px; margin-top: 12px; font: 500 14px/1.4 var(--f-grunn); }
+.st-valg > span:first-child { color: var(--dempet); }
+.st-valg > small { grid-column: 2; margin-top: -4px; color: var(--dempet); font: 400 13px/1.5 var(--f-tekst); }
+/* Det valgte skal synes i alle stilene. Klassen står tre ganger for å slå knappeformene over, som ellers tar rammen og bunnen. */
+.studio .st-knapp.st-knapp.st-knapp:is([aria-checked="true"], [aria-pressed="true"]) { background: var(--valgt); border-color: var(--aksent); color: var(--sterk); box-shadow: inset 0 -2px 0 var(--aksent); }
+@media (max-width: 560px) { .st-valg { grid-template-columns: minmax(0, 1fr); } .st-valg > small { grid-column: 1; } }
+.st-ruter { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+.st-rute { padding: 0; border: 2px solid var(--linje); border-radius: 4px; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; overflow: hidden; }
+.st-rute[aria-checked="true"] { border-color: var(--aksent); }
+.st-rute > span { --p1: var(--s1); --p2: var(--s2); --p3: var(--s3); --p4: var(--s4); --p5: var(--s5); display: block; height: 100%; padding: 9px 11px; background: var(--bg); color: var(--blekk); font: 400 12px/1.45 var(--f-tekst); }
+.st-rute .om { display: block; }
+.st-rute b { display: block; font: var(--t-vekt) 15px/1.3 var(--f-tittel); color: var(--sterk); }
+.st-rute .st-palett { float: inline-end; width: 30px; margin: 5px 0 0 8px; }
+.st-rute em { display: inline-block; margin-top: 7px; padding: 2px 8px; font-style: normal; background: var(--aksent); color: var(--paa-aksent); border-radius: var(--r-knapp); font: 500 12px/1.5 var(--f-grunn); }
+@media (prefers-reduced-motion: no-preference) { .st-knapp, .st-rad { transition: background-color .08s; } .st-striper > button { transition: flex-grow .14s ease-out; } }
+@media (max-width: 560px) { .st-ruter { grid-template-columns: 1fr 1fr; gap: 8px; } .st-rute .om, .st-rute kbd { display: none; } .st-rute em { margin-top: 4px; } .st-galleri { padding: 14px; } }

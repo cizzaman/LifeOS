@@ -8,7 +8,18 @@ import {
   ResponsiveContainer,
 } from "recharts";
 import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
-import { PageShell, PageHeader, Panel, PanelHeader, StatTile, Pill, Marker, type Dim } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  StatTile,
+  InfoTip,
+  Pill,
+  Marker,
+  type Dim,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
 
 // ────────── Types ──────────
 
@@ -131,15 +142,63 @@ function parseRevenueSummary(md?: string): { total?: string; deals?: string; lar
   return { total: out["total revenue"], deals: out["deals closed"], largest: out["largest single deal"] };
 }
 
+const CATEGORY_TIPS: Record<string, string> = {
+  identity: "Core profile, biography, and identity files stored under your USER context.",
+  voice: "Tone, communication style, and writing preference documents.",
+  mind: "Mental models, frameworks, and belief documents.",
+  taste: "Aesthetic preferences, curated references, and standards.",
+  shape: "Routines, schedule structures, and personal rhythms.",
+  ops: "Operational workflows, checklists, and daily execution docs.",
+  domain: "Domain-specific tracking files across health, finances, business, and work.",
+};
+
+const LIFE_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Narrative & Current State",
+    body: "Reads your latest status summary, mood/energy/focus readings, next actions, and daily spark from Telos context files.",
+    mono: "GET /api/life/home",
+  },
+  {
+    heading: "Domain Cards",
+    body: "Aggregates live summaries across Business, Health, Work, Finances, Telos Goals, and Air Quality monitors.",
+    mono: [
+      "GET /api/life/business",
+      "GET /api/life/health",
+      "GET /api/life/work",
+      "GET /api/life/finances",
+      "GET /api/life/goals",
+      "GET /api/life/air",
+    ].join("\n"),
+  },
+  {
+    heading: "System Context Index",
+    body: "Counts indexed personal context files, broadcast items, and interview gaps across categories.",
+    mono: "GET /api/user-index",
+  },
+];
+
 // ────────── Primitives ──────────
 
-function RingMetric({ label, score, valueText }: { label: string; score: number | null; valueText?: string }) {
+function RingMetric({
+  label,
+  score,
+  valueText,
+  tip,
+}: {
+  label: string;
+  score: number | null;
+  valueText?: string;
+  tip?: string;
+}) {
   if (score === null) return (
     <div className="flex flex-col items-center gap-1">
       <div className="w-20 h-20 rounded-full flex items-center justify-center mono text-xs border border-line-2 text-ink-3">
         —
       </div>
-      <div className="label-caps text-ink-3">{label}</div>
+      <div className="inline-flex items-center gap-1">
+        <span className="label-caps text-ink-3">{label}</span>
+        {tip && <InfoTip size="sm" title={label} text={tip} label={`About ${label}`} />}
+      </div>
     </div>
   );
   const data = [{ value: score }];
@@ -149,14 +208,17 @@ function RingMetric({ label, score, valueText }: { label: string; score: number 
         <ResponsiveContainer width="100%" height="100%">
           <RadialBarChart innerRadius="92%" outerRadius="100%" data={data} startAngle={90} endAngle={-270}>
             <PolarAngleAxis type="number" domain={[0, 100]} tick={false} />
-            <RadialBar dataKey="value" fill="var(--accent-blue)" cornerRadius={0} background={{ fill: "var(--line-2)" }} />
+            <RadialBar dataKey="value" fill="var(--primary)" cornerRadius={0} background={{ fill: "var(--line-2)" }} />
           </RadialBarChart>
         </ResponsiveContainer>
         <div className="absolute inset-0 flex items-center justify-center">
           <span className="mono text-lg text-ink-1">{score}</span>
         </div>
       </div>
-      <div className="label-caps">{label}</div>
+      <div className="inline-flex items-center gap-1">
+        <span className="label-caps">{label}</span>
+        {tip && <InfoTip size="sm" title={label} text={tip} label={`About ${label}`} />}
+      </div>
       {valueText && <div className="text-[12px] text-ink-2 text-center max-w-[120px] break-words">{valueText}</div>}
     </div>
   );
@@ -245,9 +307,24 @@ function NarrativeBanner({ home }: { home: HomeData | null }) {
         </div>
         {hasRings && (
           <div className="flex flex-wrap items-center gap-6" data-sensitive>
-            <RingMetric label="Mood" score={mood} valueText={home.current?.mood} />
-            <RingMetric label="Energy" score={energy} valueText={home.current?.energy} />
-            <RingMetric label="Focus" score={focus} valueText={home.current?.focus} />
+            <RingMetric
+              label="Mood"
+              score={mood}
+              valueText={home.current?.mood}
+              tip="Mapped from your latest reported mood keywords in current state."
+            />
+            <RingMetric
+              label="Energy"
+              score={energy}
+              valueText={home.current?.energy}
+              tip="Parsed from your reported energy ratio (e.g. 8/10 or percentage)."
+            />
+            <RingMetric
+              label="Focus"
+              score={focus}
+              valueText={home.current?.focus}
+              tip="Indicates an active reported focus depth in your current state."
+            />
           </div>
         )}
       </div>
@@ -354,7 +431,10 @@ function ActiveGoals({ goals }: { goals: GoalsData | null }) {
           ))}
         </div>
         <div className="mt-4 pt-4 text-xs text-ink-3 border-t border-line-2">
-          Progress tracking appears once each goal has a `progress` field in Telos/Goals.md
+          Progress tracking appears once each goal has a{" "}
+          <code className="mono text-[12px] px-1.5 py-0.5 rounded border border-line-2 text-ink-1">progress</code>{" "}
+          field in{" "}
+          <code className="mono text-[12px] px-1.5 py-0.5 rounded border border-line-2 text-ink-1">Telos/Goals.md</code>.
         </div>
       </Panel>
     </section>
@@ -378,7 +458,11 @@ function NextActionsSpark({ home }: { home: HomeData | null }) {
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-ink-3">No actions in `current.md` yet.</p>
+          <p className="text-xs text-ink-3">
+            No actions in{" "}
+            <code className="mono text-[12px] px-1.5 py-0.5 rounded border border-line-2 text-ink-1">current.md</code>{" "}
+            yet.
+          </p>
         )}
       </Panel>
       <Panel>
@@ -386,7 +470,10 @@ function NextActionsSpark({ home }: { home: HomeData | null }) {
         {spark ? (
           <p className="text-base leading-relaxed text-ink-1">{spark}</p>
         ) : (
-          <p className="text-xs text-ink-3">Sparks surfaces random entries from Telos/Sparks.md</p>
+          <p className="text-xs text-ink-3">
+            Sparks surface random entries from{" "}
+            <code className="mono text-[12px] px-1.5 py-0.5 rounded border border-line-2 text-ink-1">Telos/Sparks.md</code>.
+          </p>
         )}
       </Panel>
     </section>
@@ -426,7 +513,13 @@ function SystemContextDrawer({ index }: { index: UserIndex | null }) {
             const files = byCat[cat] ?? [];
             if (files.length === 0) return null;
             return (
-              <StatTile key={cat} label={cat} value={files.length} sub="files" />
+              <StatTile
+                key={cat}
+                label={cat}
+                value={files.length}
+                unit={files.length === 1 ? "file" : "files"}
+                tip={CATEGORY_TIPS[cat]}
+              />
             );
           })}
         </div>
@@ -477,7 +570,15 @@ export default function LifePage() {
 
   return (
     <PageShell className="max-w-[1920px]">
-      <PageHeader title="Life" subtitle="Your current state across every domain — mood, goals, work, and the numbers behind them." />
+      <PageHeader
+        title="Life"
+        subtitle="Current state across your personal domains, active goals, and daily rhythm."
+        art="life"
+        help="Synthesizes live readings from your Telos context, health tracking, finances, work projects, and air quality monitors."
+        techTitle="Life Dashboard Sources"
+        techEyebrow="Domain Aggregation"
+        techSections={LIFE_TECH_SECTIONS}
+      />
       <NarrativeBanner home={home} />
       <DomainGrid business={business} health={health} finances={finances} work={work} goals={goals} air={air} />
       <ActiveGoals goals={goals} />

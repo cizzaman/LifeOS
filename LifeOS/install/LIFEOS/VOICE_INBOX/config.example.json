@@ -1,0 +1,53 @@
+{
+  "inboxDir": "~/Opptak/inn",
+  "outputDir": "~/Opptak/ut",
+  "blogDir": "~/Opptak/blogg",
+  "archiveDir": "~/Opptak/arkiv",
+  "errorDir": "~/Opptak/feil",
+  "cacheDir": "~/.cache/lifeos-voice-inbox",
+  "stateFile": "~/.local/state/lifeos-voice-inbox/processed.json",
+  "watchFallbackIntervalMs": 15000,
+  "whisper": {
+    "backend": "auto",
+    "model": "NbAiLab/nb-whisper-medium",
+    "language": "auto",
+    "device": "auto",
+    "computeType": "auto",
+    "beamSize": 5,
+    "pythonBinary": "",
+    "whisperCliBinary": "whisper-cli",
+    "whisperCliModelPath": "",
+    "ffmpegBinary": "ffmpeg",
+    "timeoutMs": 600000
+  },
+  "claude": {
+    "binary": "claude",
+    "model": "",
+    "timeoutMs": 180000,
+    "defaultMode": "auto"
+  },
+  "stability": {
+    "waitMs": 2000,
+    "pollIntervalMs": 500,
+    "maxWaitMs": 60000
+  },
+  "retries": {
+    "maxAttempts": 2,
+    "delayMs": 3000
+  },
+  "notify": {
+    "enabled": false,
+    "ntfyUrl": "https://ntfy.sh",
+    "ntfyTopic": "",
+    "ntfyTokenEnv": "VOICE_INBOX_NTFY_TOKEN",
+    "telegramBotTokenEnv": "VOICE_INBOX_TELEGRAM_TOKEN",
+    "telegramChatId": "",
+    "emailTo": "",
+    "emailCommand": ""
+  },
+  "hooks": {
+    "exportTodoIcs": false,
+    "icsDir": "~/Opptak/ut/kalender",
+    "postProcessCommand": ""
+  }
+}

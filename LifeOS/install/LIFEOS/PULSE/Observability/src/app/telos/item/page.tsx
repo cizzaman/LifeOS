@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTelosData } from "../_v7/use-telos-data";
 import type { Telos } from "../_v7/data";
+import { renderInlineCode } from "../_v7/sections";
 
 // Per-item detail page. One static route (/telos/item) reads ?id=<ID> from the
 // query — static-export safe, no generateStaticParams needed. Reuses the same
@@ -214,7 +215,7 @@ function ItemView() {
   const item = telos ? findItem(telos, id) : null;
 
   return (
-    <main className="telos-item">
+    <div className="telos-item">
       <nav className="telos-item-nav">
         <Link href="/telos" className="telos-item-back">← TELOS</Link>
       </nav>
@@ -231,10 +232,10 @@ function ItemView() {
           <div className="telos-item-eyebrow">{item.kind}</div>
           <h1 className="telos-item-title">
             <span className="mono telos-item-id">{item.id}</span>
-            {item.title}
+            {renderInlineCode(item.title)}
           </h1>
-          {item.summary && <p className="telos-item-summary">{item.summary}</p>}
-          {item.body && <p className="telos-item-body">{item.body}</p>}
+          {item.summary && <p className="telos-item-summary">{renderInlineCode(item.summary)}</p>}
+          {item.body && <p className="telos-item-body">{renderInlineCode(item.body)}</p>}
 
           {item.facts.length > 0 && (
             <dl className="telos-item-facts">
@@ -271,7 +272,7 @@ function ItemView() {
           )}
         </article>
       )}
-    </main>
+    </div>
   );
 }
 

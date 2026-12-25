@@ -11,7 +11,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Wrench } from "lucide-react";
-import { Marker, Panel, PanelHeader, type Dim } from "@/components/ui/chrome";
+import {
+  InfoTip,
+  Marker,
+  Panel,
+  PanelHeader,
+  type Dim,
+} from "@/components/ui/chrome";
 
 type CapState = "live" | "broken" | "declined" | "stale";
 
@@ -37,8 +43,6 @@ interface DoctorData {
   reconcile: { unwired: string[]; missing: string[]; note: string };
 }
 
-// state → { dim, hollow, label }. Stale (a live entry past its TTL) reads as a
-// calm dashed key, not an error. Declined is calm and never red.
 function stateFace(cap: Capability): { dim: Dim; hollow: boolean; label: string } {
   if (cap.state === "declined") return { dim: "neutral", hollow: false, label: "off (declined)" };
   if (cap.state === "broken") return { dim: "err", hollow: false, label: "broken" };
@@ -74,10 +78,34 @@ export default function SystemHealthPanel() {
     staleTime: 30_000,
   });
 
+  const titleNode = (
+    <span className="inline-flex items-center gap-1.5">
+      <span>System Health</span>
+      <InfoTip
+        size="sm"
+        title="System Health (Doctor)"
+        text="Read-only diagnostic status of local capabilities and hook wiring. Declined capabilities stay neutral; stale entries need a fresh doctor run."
+        detailsEyebrow="Diagnostics"
+        detailsSections={[
+          {
+            heading: "Capability Probes",
+            body: "Each capability is probed on a TTL schedule. Live means passing, stale means the check is older than its TTL, broken includes a suggested fix command, and off (declined) means intentionally disabled.",
+          },
+          {
+            heading: "Heartbeat & Reconciler",
+            body: "A heartbeat older than 7 days flags a warning so silent checker failures do not hide regressions. Hook reconciliation compares files on disk against registered hooks.",
+            mono: "bun LIFEOS/TOOLS/Doctor.ts · GET /api/doctor",
+          },
+        ]}
+        label="About System Health"
+      />
+    </span>
+  );
+
   if (isError) {
     return (
       <Panel>
-        <PanelHeader title="System Health" />
+        <PanelHeader title={titleNode} />
         <p className="text-[13px] text-ink-3">Doctor surface unavailable.</p>
       </Panel>
     );
@@ -86,7 +114,7 @@ export default function SystemHealthPanel() {
   if (!data) {
     return (
       <Panel>
-        <PanelHeader title="System Health" />
+        <PanelHeader title={titleNode} />
         <p className="text-[13px] text-ink-3">Loading…</p>
       </Panel>
     );
@@ -99,7 +127,7 @@ export default function SystemHealthPanel() {
   return (
     <Panel>
       <PanelHeader
-        title="System Health"
+        title={titleNode}
         meta={
           heartbeat.present ? (
             <span className={`inline-flex items-center gap-2 ${hbRed ? "text-ink-1" : "text-ink-3"}`}>
@@ -124,7 +152,9 @@ export default function SystemHealthPanel() {
       {!manifest.present ? (
         <p className="text-[13px] text-ink-3">{manifest.hint}</p>
       ) : manifest.capabilities.length === 0 ? (
-        <p className="text-[13px] text-ink-3">No capabilities probed yet — bun LIFEOS/TOOLS/Doctor.ts</p>
+        <p className="text-[13px] text-ink-3">
+          No capabilities probed yet — run <code className="mono text-[12px] text-ink-2">bun LIFEOS/TOOLS/Doctor.ts</code>
+        </p>
       ) : (
         <div className="flex flex-col gap-2">
           {manifest.capabilities.map((cap) => {
@@ -142,7 +172,7 @@ export default function SystemHealthPanel() {
                     <span className="text-[13px] leading-snug text-ink-1 flex-1 min-w-0 break-words">
                       {cap.title}
                     </span>
-                    <span className="mono text-[10px] uppercase tracking-[0.1em] leading-snug text-ink-2 shrink-0 ml-auto">
+                    <span className="mono text-[12px] uppercase tracking-[0.08em] leading-snug text-ink-2 shrink-0 ml-auto">
                       {face.label}
                     </span>
                   </div>
@@ -153,7 +183,7 @@ export default function SystemHealthPanel() {
                   )}
                   {cap.state === "broken" && cap.fixCmd && (
                     <div className="flex items-start gap-1.5 mt-1">
-                      <Wrench className="w-3 h-3 shrink-0 mt-0.5 text-ink-3" strokeWidth={1.5} />
+                      <Wrench className="w-3.5 h-3.5 shrink-0 mt-0.5 text-ink-3" strokeWidth={1.5} />
                       <code className="text-[12px] mono text-ink-2 break-all">{cap.fixCmd}</code>
                     </div>
                   )}
@@ -166,11 +196,19 @@ export default function SystemHealthPanel() {
 
       {/* Hook reconciliation */}
       <div className="mt-4 pt-3 border-t border-line-2">
-        <div className="label-caps mb-2">Hook reconciliation</div>
+        <div className="flex items-center gap-1.5 mb-2">
+          <span className="label-caps">Hook reconciliation</span>
+          <InfoTip
+            size="sm"
+            title="Hook Reconciliation"
+            text="Verifies that every hook script on disk is registered in settings and every registered hook still exists on disk."
+            label="About Hook reconciliation"
+          />
+        </div>
         {reconcile.unwired.length === 0 && reconcile.missing.length === 0 ? (
           <p className="flex items-center gap-2 text-[13px] text-ink-2">
             <Marker dim="ok" />
-            hooks fully reconciled — every declared hook is registered
+            Hooks fully reconciled — every declared hook is registered.
           </p>
         ) : (
           <div className="flex flex-col gap-2">
@@ -178,7 +216,7 @@ export default function SystemHealthPanel() {
               <div>
                 <span className="flex items-center gap-2 text-[12px] text-ink-2">
                   <Marker dim="warn" />
-                  declared on disk but not registered ({reconcile.unwired.length}):
+                  Declared on disk but not registered ({reconcile.unwired.length}):
                 </span>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
                   {reconcile.unwired.map((f) => (
@@ -193,7 +231,7 @@ export default function SystemHealthPanel() {
               <div>
                 <span className="flex items-center gap-2 text-[12px] text-ink-2">
                   <Marker dim="err" />
-                  registered but missing from disk ({reconcile.missing.length}):
+                  Registered but missing from disk ({reconcile.missing.length}):
                 </span>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1.5">
                   {reconcile.missing.map((f) => (

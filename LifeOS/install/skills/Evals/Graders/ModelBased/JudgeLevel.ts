@@ -23,7 +23,11 @@
  * policy and lives here, not in the registry.
  */
 
-import { CURRENT, EFFORT_MODEL, type ClaudeTier, type EffortLevel } from "../../../../LIFEOS/TOOLS/models";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import type { ClaudeTier, EffortLevel } from "../../../../LIFEOS/TOOLS/models";
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { CURRENT, EFFORT_MODEL }: typeof import("../../../../LIFEOS/TOOLS/models") = await import(join(process.env.HOME ?? homedir(), ".claude/LIFEOS/TOOLS/models.ts"));
 
 /** Grading never rides the top rung — that door is the Advisor's. */
 const GRADING_CEILING: EffortLevel = "high";

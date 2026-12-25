@@ -125,7 +125,7 @@ export default function EventRow({ event }: EventRowProps) {
     <div
       className={`group relative p-3 rounded-[10px] border cursor-pointer transition-colors ${
         expanded
-          ? "border-[color:var(--accent-blue)] bg-[color:var(--primary-soft)]"
+          ? "border-[color:var(--primary)] bg-[color:var(--primary-soft)]"
           : "border-transparent hover:bg-surface-3"
       }`}
       onClick={() => setExpanded(!expanded)}
@@ -134,10 +134,10 @@ export default function EventRow({ event }: EventRowProps) {
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 flex-1 min-w-0">
             {/* Agent */}
-            <span className="mono text-[11px] whitespace-nowrap text-ink-1 shrink-0">{agentId}</span>
+            <span className="mono text-[12px] whitespace-nowrap text-ink-1 shrink-0">{agentId}</span>
 
             {/* Event Type */}
-            <span className="mono text-[10px] uppercase tracking-[0.1em] whitespace-nowrap text-ink-2 shrink-0">
+            <span className="mono text-[12px] uppercase tracking-[0.06em] whitespace-nowrap text-ink-2 shrink-0">
               {EVENT_TYPE_LABELS[event.hook_event_type] || event.hook_event_type}
             </span>
 
@@ -145,12 +145,12 @@ export default function EventRow({ event }: EventRowProps) {
             {toolInfo && (
               <span className="flex items-center gap-2 min-w-0">
                 {toolInfo.tool && (
-                  <span className="mono text-[11px] text-ink-1 shrink-0">{toolInfo.tool}</span>
+                  <span className="mono text-[12px] text-ink-1 shrink-0">{toolInfo.tool}</span>
                 )}
                 {toolInfo.detail && (
                   <span
                     data-sensitive
-                    className={`text-[13px] truncate flex-1 min-w-0 ${
+                    className={`text-[13px] flex-1 min-w-0 ${
                       event.hook_event_type === "UserPromptSubmit" || event.hook_event_type === "Completed"
                         ? "text-ink-1"
                         : "text-ink-2"
@@ -164,14 +164,14 @@ export default function EventRow({ event }: EventRowProps) {
 
             {/* Summary */}
             {event.summary && (
-              <span className="text-[13px] text-ink-2 min-w-0 max-w-sm truncate" data-sensitive>
+              <span className="text-[13px] text-ink-2 min-w-0 max-w-sm" data-sensitive>
                 {event.summary}
               </span>
             )}
           </div>
 
           {/* Timestamp */}
-          <span className="mono text-[11px] text-ink-3 whitespace-nowrap">
+          <span className="mono text-[12px] text-ink-3 whitespace-nowrap tabular-nums">
             {formatTime(event.timestamp)}
           </span>
         </div>
@@ -183,11 +183,12 @@ export default function EventRow({ event }: EventRowProps) {
               <div className="flex items-center justify-between mb-2">
                 <h4 className="label-caps">Payload</h4>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     copyPayload();
                   }}
-                  className="px-3 py-1.5 rounded-[10px] border border-line-2 flex items-center gap-1.5 mono text-[10px] uppercase tracking-[0.1em] text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors"
+                  className="px-3 py-1.5 rounded-[10px] border border-line-2 flex items-center gap-1.5 mono text-[12px] uppercase tracking-[0.06em] text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] transition-colors cursor-pointer"
                 >
                   <Copy size={12} strokeWidth={1.5} />
                   {copyText}

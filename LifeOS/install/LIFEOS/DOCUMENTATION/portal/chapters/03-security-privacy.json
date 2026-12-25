@@ -1,0 +1,96 @@
+{
+  "id": "03-security-privacy",
+  "number": "03",
+  "partId": "kjerne-sikkerhet",
+  "title": "Sikkerhetsmodell, kryptering og personvern",
+  "summary": "Hvordan vertsvakt, tailnet-vakt, globale sikkerhetsheadere, rate-limiting, lesemodus, AES-256-GCM og dynamisk personvernoversikt beskytter lokale data.",
+  "sources": [
+    "LifeOS/install/LIFEOS/PULSE/lib/host-guard.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/tailnet-guard.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/origin-guard.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/security-headers.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/rate-limit.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/read-only.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/crypto.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/actor.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/privacy.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/security-monitor.ts"
+  ],
+  "pages": [
+    "/security",
+    "/privacy"
+  ],
+  "sections": [
+    {
+      "id": "network-and-headers",
+      "heading": "Lagvis forespørselsvern",
+      "body": "Hver forespørsel passerer `host-guard.ts`, `tailnet-guard.ts` og `origin-guard.ts` før den når modulene. Alle svar pakkes med `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, streng `Content-Security-Policy` og `Cache-Control: private, no-store` på API-ruter. Rate-limiteren begrenser søk, AI-strømming, mutasjoner og MCP med `429`."
+    },
+    {
+      "id": "encryption-and-keys",
+      "heading": "Kryptering på disk og nøkkelrotasjon",
+      "body": "Sensitive brukertekster, vedlegg, ventende natt-e-poster og engangshemmeligheter krypteres med AES-256-GCM gjennom `PULSE/lib/crypto.ts`. Hovednøkkelen lagres utenfor repoet med `0600`-rettigheter eller via miljøvariabelen `LIFEOS_DATA_KEY`, og tidligere nøkler i `LIFEOS_DATA_PREVIOUS_KEYS` gir sømløs dekryptering under nøkkelrotasjon."
+    },
+    {
+      "id": "readonly-and-transparency",
+      "heading": "Lesemodus, Observer-modus og levende personvern",
+      "body": "Serverhåndhevet lesemodus (`read-only.ts`) blokkerer alle skrivende metoder, vedleggsnedlastinger og eksport med `403`, unntatt en eksplisitt skrivefri unntaksliste som `POST /api/search`. Siden `/privacy` leser `GET /api/system/transparency` fra faktisk kjøretidskonfigurasjon og viser kun aktive moduler, kanaler og retensjonsfrister."
+    }
+  ],
+  "rules": [
+    {
+      "id": "security-fail-closed",
+      "title": "Fail-closed ved ukjent aktør eller rute",
+      "detail": "Ukjente verter, uautoriserte tailnet-innlogginger og uklassifiserte ruter skal avvises eller skjules strengt som standard."
+    },
+    {
+      "id": "security-no-secret-logs",
+      "title": "Null brukertekst eller søkeord i logger",
+      "detail": "Driftshendelser og feilkonvolutter redigerer nøkler, tokens, cookies og spørrestrenger automatisk og lekker aldri stacktrace."
+    },
+    {
+      "id": "security-readonly-lock",
+      "title": "Lesemodus sperrer all mutasjon på server",
+      "detail": "Klientens visningsmodus er ikke nok alene; serveren håndhever `403 read_only_mode` på alle skrivende endepunkter og eksportkall."
+    }
+  ],
+  "code": [
+    {
+      "label": "Sikkerhetsheadere og feilkonvolutt",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/security-headers.ts",
+      "note": "Setter CSP, `nosniff`, `private, no-store`, body-grense og trygg `safeLocalUrl()`-validering."
+    },
+    {
+      "label": "Serverhåndhevet lesemodus",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/read-only.ts",
+      "note": "Styrer tidsbegrenset eller permanent lesemodus og skrivefri `POST`-unntaksliste."
+    },
+    {
+      "label": "AES-256-GCM og nøkkelring",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/crypto.ts",
+      "note": "Kryptering og dekryptering av tekst og binære vedlegg med støtte for `LIFEOS_DATA_PREVIOUS_KEYS`."
+    },
+    {
+      "label": "Dynamisk personverninventar",
+      "path": "LifeOS/install/LIFEOS/PULSE/modules/privacy.ts",
+      "note": "Bygger `/api/system/transparency` fra aktive moduler, varselkanaler, Billing Guard og retensjonsregler."
+    }
+  ],
+  "docs": [
+    "Security__SecurityModel",
+    "Security__DataClassification",
+    "Security__README"
+  ],
+  "terms": [
+    "observer-mode",
+    "read-only-mode",
+    "aes-gcm",
+    "tailnet-guard",
+    "rate-limit"
+  ],
+  "figure": {
+    "kind": "matrix",
+    "id": "request-security-matrix",
+    "caption": "Beslutningsmatrise for hvordan Loopback, Tailscale, MCP, Observer-modus og lesemodus behandler lese- og skrivekall."
+  }
+}

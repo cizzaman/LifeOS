@@ -2,7 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { GitCommit, Cpu, MonitorSmartphone, Github } from "lucide-react";
-import { PageShell, PageHeader, Panel, PanelHeader, StatTile, Marker } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  StatTile,
+  Marker,
+  ColumnTip,
+  InfoTip,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
 
 /**
  * Conduit tab — LifeOS's sensory layer. This component holds ZERO data; it fetches
@@ -32,7 +42,7 @@ interface ContentType { label: string; share: number; evidence: string }
 interface Insight {
   available: boolean; date: string; generatedAt?: string; level?: string; model?: string;
   eventsConsidered?: number; narrative: string; contentTypes: ContentType[];
-  /** True while an on-demand run is in flight server-side. public PR #1647, @elhoim */
+  /** True while an on-demand run is in flight server-side. public PR 1647, @elhoim */
   building?: boolean;
 }
 
@@ -69,7 +79,7 @@ export default function ConduitPage() {
   const [error, setError] = useState<string | null>(null);
   // Locally-known "a run is in flight". The server is the authority (it reports
   // `building` on /insight), but the button has to respond to the click before the
-  // first poll comes back. public PR #1647, @elhoim
+  // first poll comes back. public PR 1647, @elhoim
   const [building, setBuilding] = useState(false);
 
   useEffect(() => {
@@ -111,17 +121,33 @@ export default function ConduitPage() {
   }
 
   const pollSec = sources?.pollIntervalSec;
+  const conduitTechSections: TechDetailSection[] = [
+    {
+      heading: "Local-first storage",
+      body: "All raw events, daily rollups, and hourly insight caches live on disk under USER/CONDUIT. Nothing leaves this machine.",
+      mono: "USER/CONDUIT/",
+    },
+    {
+      heading: "Deterministic rollups & polling",
+      body: `Enabled local collectors (app focus, git commits, AI sessions, GitHub) poll${pollSec ? ` every ${pollSec}s` : " on schedule"} and roll up deterministically into creation, consumption, and neutral minutes.`,
+    },
+    {
+      heading: "Hourly content read",
+      body: "An hourly cached inference pass reads recent activity and summarizes themes. Clicking Run now posts to /api/conduit/insight/build and polls until complete.",
+      mono: "bun ~/.claude/LIFEOS/PULSE/Conduit/BuildInsight.ts",
+    },
+  ];
 
   return (
     <PageShell className="max-w-[1100px]">
       <PageHeader
+        art="conduit"
         title="Conduit"
-        subtitle={
-          <>
-            What LifeOS is seeing — local activity capture{pollSec ? `, polling every ${pollSec}s` : ""}, rolled up
-            deterministically. All data under USER/CONDUIT; nothing leaves the machine.
-          </>
-        }
+        subtitle="Local activity capture and daily focus breakdown."
+        help="Tracks how your time splits between creation and consumption across local apps, git commits, and sessions. All data stays on this machine."
+        techTitle="Conduit — Local Sensory Layer"
+        techEyebrow="Activity Capture"
+        techSections={conduitTechSections}
       />
 
       {error && (
@@ -135,19 +161,44 @@ export default function ConduitPage() {
         <>
           {/* Headline stats */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <StatTile label="Creation ratio" value={`${ratioPct(today)}%`} />
-            <StatTile label="Tracked today" value={hm(today.totalMinutes)} />
-            <StatTile label="LifeOS sessions" value={String(today.sessions)} />
-            <StatTile label="Commits" value={String(today.commits)} />
+            <StatTile
+              label="Creation ratio"
+              value={`${ratioPct(today)}%`}
+              tip="Share of active time spent in creation versus consumption apps today."
+            />
+            <StatTile
+              label="Tracked today"
+              value={hm(today.totalMinutes)}
+              tip="Total active minutes captured across all enabled local collectors today."
+            />
+            <StatTile
+              label="LifeOS sessions"
+              value={String(today.sessions)}
+              tip="Number of recorded AI coding and assistant sessions today."
+            />
+            <StatTile
+              label="Commits"
+              value={String(today.commits)}
+              tip="Git commits captured locally across tracked repositories today."
+            />
           </div>
 
           {/* What's flowing in — the hourly content-type read */}
           <Panel>
             <PanelHeader
-              title="What's flowing in"
+              title={
+                <span className="inline-flex items-center gap-1.5">
+                  <span>What&apos;s flowing in</span>
+                  <InfoTip
+                    size="sm"
+                    title="Hourly content read"
+                    text="Cached hourly summary of the themes dominating your local activity today. Click Run now to refresh on demand."
+                  />
+                </span>
+              }
               actions={
                 <span className="flex flex-wrap items-center gap-3">
-                  <span className="text-[11px] text-ink-3 mono">
+                  <span className="text-[12px] text-ink-3 mono">
                     {insight?.available
                       ? `hourly read · ${insight.level ?? "low"} · updated ${ago(insight.generatedAt)}`
                       : "hourly read"}
@@ -156,7 +207,7 @@ export default function ConduitPage() {
                     type="button"
                     onClick={runInsight}
                     disabled={building}
-                    className="text-[11px] mono px-2.5 py-1 rounded-[10px] border border-line-2 text-ink-2 transition-colors hover:text-ink-1 hover:border-[color:var(--accent-blue)] disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="text-[12px] mono px-2.5 py-1 rounded-[10px] border border-line-2 text-ink-2 transition-colors hover:text-ink-1 hover:border-[color:var(--primary)] disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {building ? "reading…" : "run now"}
                   </button>
@@ -187,7 +238,19 @@ export default function ConduitPage() {
           </Panel>
 
           {/* Sources & cadence */}
-          <Section title="Sources & cadence">
+          <Section
+            title="Sources & cadence"
+            header={
+              <div className="hidden sm:flex items-center justify-between gap-4 px-4 py-2 label-caps text-ink-3">
+                <ColumnTip label="Source" tip="Local collector stream and what activity signals it captures." />
+                <div className="flex items-center gap-4 shrink-0 text-right">
+                  <ColumnTip label="Cadence" align="right" tip="How often this collector polls for new events." />
+                  <span className="w-20 inline-flex justify-end"><ColumnTip label="Today" align="right" tip="Events recorded from this source since midnight." /></span>
+                  <span className="w-16 inline-flex justify-end"><ColumnTip label="Last" align="right" tip="Time elapsed since the most recent event." /></span>
+                </div>
+              </div>
+            }
+          >
             {!sources && <Row left="—" right="loading…" />}
             {sources?.sources.map((s) => (
               <div key={s.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 text-sm">
@@ -196,7 +259,7 @@ export default function ConduitPage() {
                   <span className="min-w-0">
                     <span className="text-ink-1 flex items-center gap-2">
                       {s.label}
-                      <span className="inline-flex items-center gap-1.5 mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+                      <span className="inline-flex items-center gap-1.5 mono text-[12px] uppercase tracking-[0.08em] text-ink-3">
                         <Marker dim={s.enabled ? "ok" : "neutral"} />
                         {s.enabled ? "on" : "off"}
                       </span>
@@ -229,7 +292,15 @@ export default function ConduitPage() {
           </div>
 
           {/* Where the time went */}
-          <Section title="Where the time went (today)">
+          <Section
+            title="Where the time went (today)"
+            header={
+              <div className="flex items-center justify-between gap-3 px-4 py-2 label-caps text-ink-3">
+                <ColumnTip label="Activity block" tip="App or activity category grouped from local focus events." />
+                <ColumnTip label="Kind & time" align="right" tip="Whether the block counts as creation, consumption, or neutral, plus total duration today." />
+              </div>
+            }
+          >
             {today.blocks.length === 0 && <Row left="—" right="no app-focus events yet" />}
             {today.blocks.map((b) => (
               <Row key={b.label} left={b.label} right={hm(b.minutes)} note={b.kind} />
@@ -238,7 +309,15 @@ export default function ConduitPage() {
 
           {/* Recent days */}
           {recent.length > 0 && (
-            <Section title="Recent days">
+            <Section
+              title="Recent days"
+              header={
+                <div className="flex items-center justify-between gap-3 px-4 py-2 label-caps text-ink-3">
+                  <ColumnTip label="Date" tip="Calendar day of the rolled-up activity record." />
+                  <ColumnTip label="Summary" align="right" tip="Total tracked time, creation share, and LifeOS session count." />
+                </div>
+              }
+            >
               {recent.map((r) => (
                 <Row key={r.date} left={r.date} right={`${hm(r.totalMinutes)} · ${ratioPct(r)}% creation · ${r.sessions} sessions`} />
               ))}
@@ -246,7 +325,7 @@ export default function ConduitPage() {
           )}
 
           <div className="text-xs text-ink-3">
-            Conduit v{today.conduitVersion} · local capture · all data under USER/CONDUIT
+            Conduit v{today.conduitVersion} · local capture
           </div>
         </>
       )}
@@ -265,18 +344,21 @@ function ThemeBar({ t }: { t: ContentType }) {
       <div className="progress-bar">
         <div className="progress-bar-fill" style={{ width: `${Math.max(2, pct)}%` }} />
       </div>
-      {t.evidence && <div className="text-[11px] text-ink-3 mt-1.5 break-words">{t.evidence}</div>}
+      {t.evidence && <div className="text-[12px] text-ink-3 mt-1.5 break-words">{t.evidence}</div>}
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, header, children }: { title: string; header?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Panel className="p-0 overflow-hidden">
       <div className="px-4 pt-4 pb-2">
         <PanelHeader title={title} className="mb-0" />
       </div>
-      <div className="divide-y divide-line-1">{children}</div>
+      <div className="divide-y divide-line-1">
+        {header}
+        {children}
+      </div>
     </Panel>
   );
 }
@@ -286,7 +368,7 @@ function Row({ left, right, note }: { left: string; right: string; note?: string
     <div className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
       <span className="text-ink-2 min-w-0 break-words">{left}</span>
       <span className="flex items-center gap-3 shrink-0">
-        {note && <span className="mono text-[10px] uppercase tracking-[0.1em] text-ink-3">{note}</span>}
+        {note && <span className="mono text-[12px] uppercase tracking-[0.08em] text-ink-3">{note}</span>}
         <span className="text-ink-2 mono whitespace-nowrap">{right}</span>
       </span>
     </div>

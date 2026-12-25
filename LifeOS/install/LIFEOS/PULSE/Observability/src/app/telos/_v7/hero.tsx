@@ -1,29 +1,19 @@
 "use client";
 
-import type { ReactNode } from "react";
-import type { Telos } from "./data";
+import { useState, type ReactNode } from "react";
+import { Info } from "lucide-react";
+import type { Dimension, Telos } from "./data";
 import type { TweakVals } from "./tweaks";
 import { DimensionBars } from "./dimension-bars";
 import { summarizeTelos } from "./summary";
-import { StillnessKit } from "./stillness-kit";
-import { Marker } from "@/components/ui/chrome";
-
-// Hero — narrative + 6 Current-Ideal gap rings.
-
-interface TraceTextProps {
-  id: string | null | undefined;
-  children: ReactNode;
-  cls?: string;
-  showIds: boolean;
-  onTrace: (id: string | null) => void;
-}
-
-interface NarrativeProps {
-  telos: Telos;
-  tone?: TweakVals["narrativeTone"];
-  showIds: boolean;
-  onTrace: (id: string | null) => void;
-}
+import { StillnessKit, hasStillnessKitContent } from "./stillness-kit";
+import { renderInlineCode } from "./sections";
+import {
+  StatTile,
+  TechDetailsModal,
+  type Dim,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
 
 interface HeroProps {
   telos: Telos;
@@ -34,288 +24,307 @@ interface HeroProps {
   isPersonalized?: boolean;
 }
 
-type MoodDimension = Telos["dimensions"][number];
-
-interface MoodDimensions {
-  positive: MoodDimension;
-  flat: MoodDimension;
-  negative: MoodDimension;
-}
-
-function TraceText({ id, children, cls, showIds, onTrace }: TraceTextProps) {
-  return (
-    <span className={'n-trace '+(cls||'')} role="button" tabIndex={0} onClick={()=>onTrace(id ?? null)}>
-      {children}{showIds && id && <span className="n-id mono">{id}</span>}
-    </span>
-  );
-}
-
-function pickMoodDimensions(dimensions: readonly MoodDimension[]): MoodDimensions | null {
-  if (dimensions.length < 3) {
-    // Fewer than three dimensions cannot support a climbing/steady/drifting trio.
-    return null;
+function dimensionStats(dimensions: readonly Dimension[]) {
+  if (dimensions.length === 0) {
+    return {
+      avg: null as number | null,
+      idealAvg: null as number | null,
+      closest: null as Dimension | null,
+      furthest: null as Dimension | null,
+    };
   }
-  let positive: MoodDimension | null = null;
-  let flat: MoodDimension | null = null;
-  let negative: MoodDimension | null = null;
-  for (const dimension of dimensions) {
-    if (dimension.velo > 0 && (!positive || dimension.velo > positive.velo)) {
-      positive = dimension;
+  const avg = Math.round(dimensions.reduce((a, d) => a + d.cur, 0) / dimensions.length);
+  const idealAvg = Math.round(dimensions.reduce((a, d) => a + d.ideal, 0) / dimensions.length);
+  const sortedByGap = [...dimensions].sort((a, b) => (a.ideal - a.cur) - (b.ideal - b.cur));
+  return {
+    avg,
+    idealAvg,
+    closest: sortedByGap[0] ?? null,
+    furthest: sortedByGap[sortedByGap.length - 1] ?? null,
+  };
+}
+
+export function Hero({ telos, onTrace, openFile, isPersonalized }: HeroProps) {
+  const [briefingOpen, setBriefingOpen] = useState(false);
+
+  const { projects, dimensions, idealState, workNarrative } = telos;
+  const green = projects.filter((p) => p.status === "green").length;
+  const amber = projects.filter((p) => p.status === "amber").length;
+  const red = projects.filter((p) => p.status === "red").length;
+  const wip = projects.reduce((a, p) => a + p.work.length, 0);
+
+  // 1. Ideal State KPI
+  const dimStats = dimensionStats(dimensions);
+  const idealDim: Dim =
+    dimStats.avg === null
+      ? "neutral"
+      : dimStats.avg >= 75
+        ? "ok"
+        : dimStats.avg >= 50
+          ? "blue"
+          : "warn";
+  const idealSub = (() => {
+    if (!dimStats.closest) return "No dimensions populated yet";
+    if (!dimStats.furthest || dimStats.closest.id === dimStats.furthest.id) {
+      return `${dimStats.closest.label}: ${Math.round(dimStats.closest.cur)}% of ${Math.round(dimStats.closest.ideal)}%`;
     }
-    if (!flat || Math.abs(dimension.velo) < Math.abs(flat.velo)) {
-      flat = dimension;
+    return `Top: ${dimStats.closest.label} ${Math.round(dimStats.closest.cur)}% · Gap: ${dimStats.furthest.label} ${Math.round(dimStats.furthest.cur)}%`;
+  })();
+
+  // 2. Work Queue KPI
+  const workKpi = (() => {
+    if (workNarrative) {
+      const { inProgress, ready, inbox, done } = workNarrative;
+      const value = inProgress > 0 ? inProgress : ready;
+      const unit = inProgress > 0 ? "active" : "ready";
+      const dim: Dim = inProgress > 0 ? "ok" : ready > 0 ? "blue" : "neutral";
+      const parts = [`${inProgress} active`, `${ready} queued`];
+      if (inbox > 0) parts.push(`${inbox} inbox`);
+      else if (done > 0) parts.push(`${done} done`);
+      return { value, unit, dim, sub: parts.join(" · ") };
     }
-    if (dimension.velo < 0 && (!negative || dimension.velo < negative.velo)) {
-      negative = dimension;
-    }
-  }
-  if (!positive || !negative || !flat) {
-    // If all velocities share one sign, omit the mood line instead of inventing contrast.
-    return null;
-  }
-  return { positive, flat, negative };
-}
+    const dim: Dim = red > 0 ? "err" : amber > 0 ? "warn" : wip > 0 ? "ok" : "neutral";
+    const parts = [`${green} moving`, `${amber} attention`];
+    if (red > 0) parts.push(`${red} stuck`);
+    return {
+      value: wip,
+      unit: "in flight",
+      dim,
+      sub: projects.length > 0 ? parts.join(" · ") : "No projects active",
+    };
+  })();
 
-function buildMoodLine(dimensions: readonly MoodDimension[]): string | null {
-  const moodDimensions = pickMoodDimensions(dimensions);
-  return moodDimensions
-    ? `${moodDimensions.positive.label.toLowerCase()} climbing. ${moodDimensions.flat.label.toLowerCase()} steady. ${moodDimensions.negative.label.toLowerCase()} drifting.`
-    : null;
-}
+  // 3. Goals & Alignment KPI
+  const implementedGoalIds = new Set(telos.strategies.flatMap((s) => s.implements));
+  const driftCount = telos.goals.filter((g) => !implementedGoalIds.has(g.id)).length;
+  const goalsDim: Dim =
+    telos.goals.length === 0
+      ? "neutral"
+      : driftCount === 0
+        ? "ok"
+        : driftCount >= 3
+          ? "warn"
+          : "blue";
+  const goalsSub =
+    telos.goals.length === 0
+      ? "No goals defined"
+      : driftCount > 0
+        ? `${driftCount} without strategy`
+        : "All linked to strategies";
 
-function Narrative({ telos, tone='operator', showIds, onTrace }: NarrativeProps) {
-  const n = telos.narrativeSeed;
-  // Personalized installs return narrativeSeed: null until a current-work
-  // pointer is wired to live work-system state. The EMPTY skeleton substitutes
-  // a blank narrativeSeed (push_name === ''); skip the paragraph in either
-  // case rather than render a fixture-flavored sentence.
-  if (!n || !n.push_name) return null;
-  const work = telos.projects.flatMap(p=>p.work).find(w=>w.id===n.current_work);
-  const strat = telos.strategies.find(s=>s.id===n.via_strategy);
-  const chal  = telos.challenges.find(c=>c.id===n.addresses);
-  const goal  = telos.goals.find(g=>g.id===n.moves_goal);
-  const miss  = telos.missions.find(m=>m.id===n.serves_mission);
-  const prob  = telos.problems.find(p=>(miss?.addresses||[]).includes(p.id));
+  // 4. Strategy Stack KPI
+  const stackDim: Dim = telos.missions.length > 0 ? "blue" : "neutral";
+  const stackSub = `${telos.problems.length} ${telos.problems.length === 1 ? "problem" : "problems"} · ${telos.strategies.length} ${telos.strategies.length === 1 ? "strategy" : "strategies"}`;
 
-  if (!work || !strat || !chal || !goal || !miss) return null;
-
-  const strategyTitle = strat.title.toLowerCase();
-  const challengeTitle = chal.title.toLowerCase();
-  const goalTitle = goal.title.toLowerCase();
-  const missionTitle = miss.title.toLowerCase();
-  const problemTitle = prob?.title.toLowerCase();
-  const moodLine = buildMoodLine(telos.dimensions);
-
-  const Trace = ({ id, children, cls }: Omit<TraceTextProps, "showIds" | "onTrace">) => (
-    <TraceText id={id} cls={cls} showIds={showIds} onTrace={onTrace}>{children}</TraceText>
-  );
-
-  if (tone === 'terse') {
-    return (
-      <p className="narrative">
-        <Trace id={null} cls="n-accent">{n.days_into}</Trace> {n.push_name}.{' '}
-        <Trace id={work.id} cls="n-accent">{work.title.toLowerCase()}</Trace> —{' '}
-        <Trace id={strat.id} cls="n-soft">{strategyTitle}</Trace>,{' '}
-        <Trace id={chal.id} cls="n-warm">{challengeTitle}</Trace>.
-      </p>
-    );
-  }
-
-  return (
-    <p className="narrative">
-      You&rsquo;re <span className="n-accent">{n.days_into} days</span> into the <span className="n-accent">{n.push_name}</span>.
-      {' '}Right now you&rsquo;re on <Trace id={work.id} cls="n-accent">{work.title.toLowerCase()}</Trace> —
-      a <Trace id={strat.id} cls="n-soft">{strategyTitle}</Trace> move,
-      pressing on <Trace id={chal.id} cls="n-warm">{challengeTitle}</Trace>.
-      {' '}It pushes <Trace id={goal.id} cls="n-soft">{goalTitle}</Trace> forward,
-      serves <Trace id={miss.id} cls="n-warm">{missionTitle}</Trace>
-      {problemTitle && (
-        <>
-          , and pulls at <Trace id={prob?.id} cls="n-warm">{problemTitle}</Trace>
-        </>
-      )}.
-      {moodLine && <> {' '}<span className="n-quiet">{moodLine}</span></>}
-    </p>
-  );
-}
-
-export function Hero({ telos, tone, showIds, onTrace, openFile, isPersonalized }: HeroProps) {
-  const { projects, dimensions, snapshot, owner, idealState } = telos;
-  const hasOwner = !!owner.day;            // EMPTY skeleton has owner.day === ''
-  const hasIdealState = !!idealState.note; // EMPTY skeleton has idealState.note === ''
-  const green = projects.filter(p=>p.status==='green').length;
-  const amber = projects.filter(p=>p.status==='amber').length;
-  const red   = projects.filter(p=>p.status==='red').length;
-  const wip   = projects.reduce((a,p)=>a+p.work.length,0);
-
-  // Universal summary — operates only on telos schema, no hardcoded names.
-  // Returns null on fixture installs and structurally-empty TELOS, so the
-  // Hero falls back to its existing rings-first layout for those cases.
+  // Structural briefing (shown on demand inside TechDetailsModal, never as giant hero prose)
   const summary = summarizeTelos(telos, isPersonalized === true);
+  const hasSynthesis = Boolean(
+    (telos.synthesisSegments && telos.synthesisSegments.length > 0) ||
+      telos.synthesisParagraph,
+  );
+  const hasBriefing = Boolean(summary || hasSynthesis || workNarrative?.summary);
 
-  const hasNarratives = !!(telos.currentStateNarrative && telos.idealStateNarrative);
+  const briefingSections: TechDetailSection[] = [];
+  if (summary?.position) briefingSections.push({ heading: "Position", body: summary.position });
+  if (summary?.traction) briefingSections.push({ heading: "Traction", body: summary.traction });
+  if (summary?.pinch) briefingSections.push({ heading: "Pinch points", body: summary.pinch });
+  if (summary?.drift) briefingSections.push({ heading: "Drift risk", body: summary.drift });
+  if (summary?.recommendations) {
+    briefingSections.push({ heading: "Recommended moves", body: summary.recommendations });
+  }
+  if (workNarrative?.summary) {
+    briefingSections.push({ heading: "Work registry", body: workNarrative.summary });
+  }
+
+  const briefingSummaryNode: ReactNode = (() => {
+    if (telos.synthesisSegments && telos.synthesisSegments.length > 0) {
+      return (
+        <p className="hero-briefing-synthesis">
+          {telos.synthesisSegments.map((seg, i) => {
+            if (seg.kind === "text") return <span key={i}>{seg.text}</span>;
+            const cls = `synth-tok synth-tok-${seg.kind}`;
+            if (seg.id) {
+              const open = () => {
+                setBriefingOpen(false);
+                onTrace(seg.id!);
+              };
+              return (
+                <span
+                  key={i}
+                  role="button"
+                  tabIndex={0}
+                  className={cls}
+                  onClick={open}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      open();
+                    }
+                  }}
+                  title={`${seg.kind.toUpperCase()} — ${seg.id}`}
+                >
+                  {seg.text}
+                </span>
+              );
+            }
+            return (
+              <span key={i} className={cls}>
+                {seg.text}
+              </span>
+            );
+          })}
+        </p>
+      );
+    }
+    if (telos.synthesisParagraph) return telos.synthesisParagraph;
+    if (summary?.headline) return summary.headline;
+    return undefined;
+  })();
+
+  const showStillness = hasStillnessKitContent(telos);
+  const hasNarratives = Boolean(telos.currentStateNarrative && telos.idealStateNarrative);
+  const showStateCards = Boolean(
+    (telos.currentStateBullets && telos.currentStateBullets.length > 0) ||
+      (telos.idealStateBullets && telos.idealStateBullets.length > 0) ||
+      hasNarratives,
+  );
 
   return (
     <section className="hero" id="sec-current">
-      {hasOwner && (
-        <div className="hero-date">
-          <span className="hero-date-day">{owner.day}</span>
-          <span className="hero-streak">
-            <span className="hero-streak-flame">◆</span>
-            <span>{owner.streak} days in a row</span>
-          </span>
-          <span className="hero-date-meta">· 09:14</span>
-        </div>
-      )}
+      {/* 4-card KPI Strip */}
+      <div className="hero-kpi-strip">
+        <StatTile
+          label="Ideal State"
+          value={dimStats.avg !== null ? `${dimStats.avg}%` : "—"}
+          unit={
+            dimStats.idealAvg !== null && dimStats.idealAvg !== 100
+              ? `of ${dimStats.idealAvg}%`
+              : dimStats.avg !== null
+                ? "avg"
+                : undefined
+          }
+          dim={idealDim}
+          sub={idealSub}
+          tip="Composite Ideal State score averaged across all life dimensions in LIFEOS/USER/TELOS/IDEAL_STATE/, comparing current scores against targets."
+        />
+        <StatTile
+          label="Work Queue"
+          value={workKpi.value}
+          unit={workKpi.unit}
+          dim={workKpi.dim}
+          sub={workKpi.sub}
+          tip="Live counts from the Work registry showing active threads currently in motion versus queued work items ready to start."
+        />
+        <StatTile
+          label="Goals & Alignment"
+          value={telos.goals.length}
+          unit={telos.goals.length === 1 ? "goal" : "goals"}
+          dim={goalsDim}
+          sub={goalsSub}
+          tip="Tracks how many goals have an implementing strategy linked. Goals without a strategy carry drift risk."
+        />
+        <StatTile
+          label="Strategy Stack"
+          value={telos.missions.length}
+          unit={telos.missions.length === 1 ? "mission" : "missions"}
+          dim={stackDim}
+          sub={stackSub}
+          tip="Top-down alignment chain: systemic problems define your mission, which sets goals executed through strategies and projects."
+        />
+      </div>
 
-      {(telos.synthesisSegments || telos.synthesisParagraph || telos.recommendedNextAction || telos.currentStateBullets || telos.idealStateBullets || hasNarratives) && (
-        <div className="hero-state-block">
-          {telos.synthesisSegments && telos.synthesisSegments.length > 0 ? (
-            <p className="hero-synthesis">
-              {telos.synthesisSegments.map((seg, i) => {
-                if (seg.kind === "text") return <span key={i}>{seg.text}</span>;
-                const cls = `synth-tok synth-tok-${seg.kind}`;
-                if (seg.id) {
-                  const open = () => onTrace(seg.id!);
-                  return (
-                    <span
-                      key={i}
-                      role="button"
-                      tabIndex={0}
-                      className={cls}
-                      onClick={open}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          open();
-                        }
-                      }}
-                      title={`${seg.kind.toUpperCase()} — ${seg.id}`}
-                    >
-                      {seg.text}
-                    </span>
-                  );
-                }
-                return <span key={i} className={cls}>{seg.text}</span>;
-              })}
-            </p>
-          ) : telos.synthesisParagraph ? (
-            <p className="hero-synthesis">{telos.synthesisParagraph}</p>
-          ) : null}
-          {telos.recommendedNextAction && (
-            <p className="hero-next-action">
+      {/* Compact Next Action + On-demand Briefing bar */}
+      {(telos.recommendedNextAction || hasBriefing) && (
+        <div className="hero-briefing-bar">
+          {telos.recommendedNextAction ? (
+            <div className="hero-briefing-next">
               <span className="hero-next-tag">Next</span>
-              <span>{telos.recommendedNextAction}</span>
-            </p>
-          )}
-          {(telos.currentStateBullets || telos.idealStateBullets || hasNarratives) && (
-            <div className="hero-state-cards">
-              <div className="hero-state-card hero-state-card-current">
-                <div className="hero-state-card-label">Current State</div>
-                {telos.currentStateBullets && telos.currentStateBullets.length > 0 ? (
-                  <ul className="hero-state-card-list">
-                    {telos.currentStateBullets.map((b) => (
-                      <li key={b.label}>
-                        <span className="hero-state-card-key">{b.label}</span>
-                        <span className="hero-state-card-val">{b.value}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : telos.currentStateNarrative ? (
-                  <p className="hero-state-card-body">{telos.currentStateNarrative}</p>
-                ) : null}
-              </div>
-              <div className="hero-state-card hero-state-card-ideal" id="sec-ideal">
-                <div className="hero-state-card-label">Ideal State</div>
-                {telos.idealStateBullets && telos.idealStateBullets.length > 0 ? (
-                  <ul className="hero-state-card-list">
-                    {telos.idealStateBullets.map((b) => (
-                      <li key={b.label}>
-                        <span className="hero-state-card-key">{b.label}</span>
-                        <span className="hero-state-card-val">{b.value}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : telos.idealStateNarrative ? (
-                  <p className="hero-state-card-body">{telos.idealStateNarrative}</p>
-                ) : null}
-              </div>
+              <span className="hero-briefing-text">
+                {renderInlineCode(telos.recommendedNextAction)}
+              </span>
             </div>
+          ) : (
+            <div className="hero-briefing-next">
+              <span className="hero-next-tag">Status</span>
+              <span className="hero-briefing-text">
+                {workNarrative?.summary ?? summary?.position ?? "TELOS graph synced."}
+              </span>
+            </div>
+          )}
+          {hasBriefing && (
+            <button
+              type="button"
+              className="telos-btn hero-briefing-btn"
+              onClick={() => setBriefingOpen(true)}
+              aria-haspopup="dialog"
+            >
+              <Info className="w-3.5 h-3.5 shrink-0" strokeWidth={1.6} />
+              <span>Briefing</span>
+            </button>
           )}
         </div>
       )}
 
-      <div className="hero-top-row">
-        {summary ? (
-          <div className="hero-summary">
-            <p className="hero-summary-headline">{summary.headline}</p>
-            {summary.position && (
-              <p className="hero-summary-line"><span className="hero-summary-tag">Position</span>{summary.position}</p>
-            )}
-            {summary.traction && (
-              <p className="hero-summary-line"><span className="hero-summary-tag">Traction</span>{summary.traction}</p>
-            )}
-            {summary.pinch && (
-              <p className="hero-summary-line"><span className="hero-summary-tag">Pinch</span>{summary.pinch}</p>
-            )}
-            {summary.drift && (
-              <p className="hero-summary-line"><span className="hero-summary-tag">Drift</span>{summary.drift}</p>
-            )}
-            {summary.recommendations && (
-              <p className="hero-summary-line"><span className="hero-summary-tag">Next</span>{summary.recommendations}</p>
-            )}
-          </div>
-        ) : <div />}
-        <StillnessKit telos={telos} />
+      {/* Life Dimensions + optional StillnessKit */}
+      <div
+        className={showStillness ? "hero-dims-row has-stillness" : "hero-dims-row"}
+        id={!showStateCards ? "sec-ideal" : undefined}
+      >
+        <DimensionBars
+          dimensions={dimensions}
+          horizon={idealState.horizon || undefined}
+          note={idealState.note || undefined}
+          onDimClick={(id) => (openFile ? openFile("TELOS.md") : onTrace(id))}
+        />
+        {showStillness && <StillnessKit telos={telos} />}
       </div>
 
-      {hasIdealState && (
-        <div className="ideal-head">
-          <div className="ideal-head-l">
-            <span className="ideal-label">Current vs Ideal</span>
-            <span className="ideal-horizon">{idealState.horizon}</span>
+      {/* Compact 2-column Current State vs Ideal State summary cards */}
+      {showStateCards && (
+        <div className="hero-state-cards">
+          <div className="hero-state-card hero-state-card-current">
+            <div className="hero-state-card-label">Current State</div>
+            {telos.currentStateBullets && telos.currentStateBullets.length > 0 ? (
+              <ul className="hero-state-card-list">
+                {telos.currentStateBullets.map((b) => (
+                  <li key={b.label}>
+                    <span className="hero-state-card-key">{b.label}</span>
+                    <span className="hero-state-card-val">{renderInlineCode(b.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : telos.currentStateNarrative ? (
+              <p className="hero-state-card-body">{renderInlineCode(telos.currentStateNarrative)}</p>
+            ) : null}
           </div>
-          <span className="ideal-note">{idealState.note}</span>
+          <div className="hero-state-card hero-state-card-ideal" id="sec-ideal">
+            <div className="hero-state-card-label">Ideal State</div>
+            {telos.idealStateBullets && telos.idealStateBullets.length > 0 ? (
+              <ul className="hero-state-card-list">
+                {telos.idealStateBullets.map((b) => (
+                  <li key={b.label}>
+                    <span className="hero-state-card-key">{b.label}</span>
+                    <span className="hero-state-card-val">{renderInlineCode(b.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : telos.idealStateNarrative ? (
+              <p className="hero-state-card-body">{renderInlineCode(telos.idealStateNarrative)}</p>
+            ) : null}
+          </div>
         </div>
       )}
 
-      <DimensionBars
-        dimensions={dimensions}
-        onDimClick={(id) => (openFile ? openFile("TELOS.md") : onTrace(id))}
-      />
-
-      {telos.workNarrative && (
-        <p className="hero-work-narrative">
-          {telos.workNarrative.summary}
-        </p>
+      {hasBriefing && (
+        <TechDetailsModal
+          open={briefingOpen}
+          onClose={() => setBriefingOpen(false)}
+          title="TELOS Briefing"
+          eyebrow="Generated synthesis"
+          summary={briefingSummaryNode}
+          sections={briefingSections}
+        />
       )}
-
-      <Narrative telos={telos} tone={tone} showIds={showIds} onTrace={onTrace}/>
-
-      {projects.length > 0 && (
-        <p className="hero-sub">
-          {green} moving well. {amber} need{amber===1?'s':''} attention.
-          {red > 0 && <> {red===1?'One is':`${red} are`} stuck.</>}
-          {' '}<span className="hero-sub-soft">{wip} threads in flight · cap is 2.</span>
-        </p>
-      )}
-
-      <div className="hero-snapshot">
-        {snapshot.map(s=>{
-          const label =
-            s.id==='mood'   ? (s.v>=7?'steady':s.v>=5?'mixed':'low') :
-            s.id==='energy' ? `${s.v.toFixed(0)} / 10` :
-                              (s.v>=8?'sharp':s.v>=6?'clear':'scattered');
-          return (
-            <div key={s.id} className="snap">
-              <Marker />
-              <span className="snap-label">{s.label}</span>
-              <span className="snap-sep">·</span>
-              <span className="snap-value">{label}</span>
-            </div>
-          );
-        })}
-      </div>
     </section>
   );
 }

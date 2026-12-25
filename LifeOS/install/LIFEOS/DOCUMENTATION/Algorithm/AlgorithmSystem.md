@@ -133,7 +133,6 @@ Standing prose about what to do "whenever X" decays like all declarative rules, 
 | When | Ask |
 |---|---|
 | A prompt matches a skill's trigger conditions | That capability exists — invoke the skill, don't handroll. |
-| Work reveals itself as execution-shaped | Mechanical execution classes run on delegate models; the frontier model keeps the judgment legs. |
 | The principal directs depth in plain language | His call outranks your judgment — likely a run, not a chat turn. |
 | Deep into a session, no ISA registered | Still trivial, or does done need writing down? |
 | A probe or test fails | Claim wrong or code wrong? If the claim, update the ISA. |
@@ -149,9 +148,9 @@ Rows are bounded by construction: a nudge may only ask a question about an outco
 
 ## Spend
 
-Spend scales to the task — intelligence, verification depth, parallelism, time, and money follow the difficulty and blast radius the work reveals. Every capability is on one menu, elected the same way: skills, agents, thinking tools, stronger models, native harness features, evals — each chosen by judgment against the task, never mandated, never predicted from a label. The default that closes almost every claim is the instant direct probe.
+Spend scales to the task — intelligence, verification depth, parallelism, time, and money follow the difficulty and blast radius the work reveals. Every capability is on one menu, elected the same way: skills, agents, thinking tools, stronger models, native harness features, evals — each chosen by judgment against the task, never mandated, never predicted from a label. Which agent, model and effort run is the principal's call whenever he makes it; nothing in the system overrides that choice. The default that closes almost every claim is the instant direct probe.
 
-A small set of spend facts are tool-contracts rather than judgment calls: inline-reachable answers spend zero agents; mechanical execution classes dispatch to delegate models while the frontier model keeps judgment work; work units are sized to the model's smart zone (~100k tokens), with the ISA as the durable state that lets execution slices each earn a clean context; and model-carrier facts live in exactly one probed registry (`LIFEOS/TOOLS/models.ts`), never restated as prose that can rot. Current details: the Algorithm file § Spend.
+A small set of spend facts are tool-contracts rather than judgment calls: inline-reachable answers spend zero agents unless the principal asks for them; work units are sized to the model's smart zone (~100k tokens), with the ISA as the durable state that lets execution slices each earn a clean context; and model-carrier facts live in exactly one probed registry (`LIFEOS/TOOLS/models.ts`), never restated as prose that can rot. Current details: the Algorithm file § Spend.
 
 ## Telemetry, records, resume
 

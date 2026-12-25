@@ -19,7 +19,7 @@ import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { parseArgs } from 'node:util';
-import { stringify as toYaml } from 'yaml';
+const toYaml = (value: unknown) => Bun.YAML.stringify(value, null, 2);
 import { generate } from './GenerateCases.ts';
 
 const ROOT = join(homedir(), '.claude');

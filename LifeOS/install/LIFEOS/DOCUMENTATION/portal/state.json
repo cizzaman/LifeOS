@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "stampedAt": "2026-12-24T06:57:12.501Z",
+  "commit": "796cea624a04f8f2867bb336080148047a3da399",
+  "chapters": {
+    "01-overview": "1c9dea85af553f33dec44cb4b266ef183013b33e8fb2e0ed1181f99ded8ad2d6",
+    "02-pulse-runtime": "e1d11e613aebabfb48bc6562b8a2e9b73d6d3f9add23b41fd36c81e835d274aa",
+    "03-security-privacy": "092b7d8d97f9e32c8c9c5144430a1ed2894f5e0275540bb60543b0d8752260c1",
+    "04-search-shortcuts-ai": "c5d2a19e585f440b1166b1f8473e7d59ab23d880aa994925ddc7f457903ab4fe",
+    "05-wishes-worklist-notifications": "7e1eb4e7c210bcd9a703fd7c94ea5d0e6f8ee6a3b52c0698803c4cbeba75d6a7",
+    "06-dashboards-workshop-mcp": "0c843f9a286ec0b0eb6097dd49764555d571298442663370b33bfbcf502a6d3b",
+    "07-operations-backup-ci": "995f351e7f9f484cc7fb2fd8d9079daf07d274d305f36802423336238f772315"
+  },
+  "repository": {
+    "chapters": 7,
+    "sourceFiles": 55,
+    "testFiles": 59,
+    "docFiles": 59,
+    "toolsCount": 172,
+    "commits": 810
+  }
+}

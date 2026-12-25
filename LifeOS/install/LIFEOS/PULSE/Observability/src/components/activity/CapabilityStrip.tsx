@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { localOnlyApiCall } from "@/lib/local-api";
-import { TabBar } from "@/components/ui/chrome";
+import { InfoTip, TabBar } from "@/components/ui/chrome";
 
 // ─── Capability Strip ───
 //
@@ -81,7 +81,7 @@ function Sparkline({ buckets }: { buckets: number[] }) {
       <polyline
         points={points}
         fill="none"
-        stroke="var(--accent-blue)"
+        stroke="var(--primary)"
         strokeWidth="1.25"
         strokeLinejoin="round"
         strokeLinecap="round"
@@ -91,7 +91,7 @@ function Sparkline({ buckets }: { buckets: number[] }) {
         cx={w}
         cy={h - 2 - (buckets[buckets.length - 1] / max) * (h - 4)}
         r="2"
-        fill="var(--accent-blue)"
+        fill="var(--primary)"
       />
     </svg>
   );
@@ -109,23 +109,28 @@ interface ChipDef {
 function Chip({ chip }: { chip: ChipDef }) {
   const fresh = chip.lastUsed != null && Date.now() - chip.lastUsed < FRESH_MS;
   return (
-    <div className="group relative flex items-center gap-2 shrink-0 whitespace-nowrap">
-      {fresh && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "var(--accent-blue)" }} />}
+    <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+      {fresh && <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: "var(--primary)" }} />}
       <span className="label-caps whitespace-nowrap">{chip.label}</span>
-      <span className="mono text-[12px] whitespace-nowrap text-ink-1">{chip.value}</span>
+      <span className="mono text-[12px] whitespace-nowrap text-ink-1 tabular-nums">{chip.value}</span>
       {chip.lastUsed != null && (
-        <span className={`mono text-[10px] ${fresh ? "text-ink-2" : "text-ink-3"}`}>
+        <span className={`mono text-[12px] tabular-nums ${fresh ? "text-ink-2" : "text-ink-3"}`}>
           {agoShort(chip.lastUsed)}
         </span>
       )}
       {chip.tooltip && chip.tooltip.length > 0 && (
-        <div className="absolute top-full left-0 mt-1.5 px-3 py-2 rounded-[10px] bg-surface-1 border border-line-3 text-[11px] text-ink-1 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-30 min-w-[160px] max-w-[320px] whitespace-nowrap">
-          {chip.tooltip.map((line, i) => (
-            <div key={i} className="leading-relaxed mono">
-              {line}
+        <InfoTip
+          size="sm"
+          title={chip.label}
+          label={`Breakdown for ${chip.label}`}
+          text={
+            <div className="space-y-0.5 mono">
+              {chip.tooltip.map((line, i) => (
+                <div key={i}>{line}</div>
+              ))}
             </div>
-          ))}
-        </div>
+          }
+        />
       )}
     </div>
   );
@@ -273,11 +278,14 @@ export default function CapabilityStrip() {
       ))}
 
       {quiet.length > 0 && (
-        <span
-          className="text-[12px] text-ink-3 shrink-0 whitespace-nowrap"
-          title="No use inside the selected window"
-        >
-          quiet: {quiet.map((c) => c.label).join(" · ")}
+        <span className="inline-flex items-center gap-1 text-[12px] text-ink-3 shrink-0 whitespace-nowrap">
+          <span>quiet: {quiet.map((c) => c.label).join(" · ")}</span>
+          <InfoTip
+            size="sm"
+            title="Quiet Capabilities"
+            text="Capabilities with zero recorded calls during the selected time window."
+            label="About quiet capabilities"
+          />
         </span>
       )}
 

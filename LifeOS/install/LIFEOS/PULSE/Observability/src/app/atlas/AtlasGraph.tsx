@@ -205,7 +205,7 @@ export function AtlasGraph({
   return (
     <div className="relative">
       <svg ref={svgRef} width="100%" height={600} style={{ border: "1px solid var(--line-2)", borderRadius: 10, touchAction: "none" }} />
-      <div className="absolute left-3 top-3 mono text-[10px] text-ink-3 pointer-events-none">
+      <div className="absolute left-3 top-3 mono text-xs text-ink-3 pointer-events-none">
         {nodes.length} nodes · {links.length} edges · drag to pull · scroll to zoom{hover != null ? " · hovering" : ""}
       </div>
     </div>

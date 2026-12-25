@@ -8,7 +8,7 @@
 import type { FailureLog, Task, GraderConfig, EvalDomain } from '../Types/index.ts';
 import { existsSync, mkdirSync, writeFileSync, readFileSync, appendFileSync } from 'fs';
 import { join } from 'path';
-import { stringify as stringifyYaml } from 'yaml';
+const stringifyYaml = (value: unknown) => Bun.YAML.stringify(value, null, 2);
 import { parseArgs } from 'util';
 
 const EVALS_DIR = join(import.meta.dir, '..');

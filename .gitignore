@@ -8,11 +8,13 @@ Icon
 .Trashes
 Library
 
-# Environment files
+# Environment files (every .env.* variant; example files stay tracked)
 .env
 .env.local
 .env.*.local
+.env.*
 *.env
+!.env.example
 
 # API keys and secrets
 *.pem
@@ -72,3 +74,11 @@ out/
 private/
 secrets/
 credentials/
+
+# A principal's USER tree is private and lives outside this repo. Any USER/ folder is
+# ignored, except the public scaffold that ships with the install.
+USER/
+!LifeOS/install/USER/
+
+__pycache__/
+*.pyc

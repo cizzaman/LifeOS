@@ -231,8 +231,8 @@ function parseFrontmatter(
     }
 
     if (key === "quality") {
-      const num = parseInt(value, 10)
-      if (!Number.isNaN(num)) {
+      const num = Number(value)
+      if (value !== "" && Number.isFinite(num)) {
         result[key] = num
         continue
       }
@@ -575,6 +575,9 @@ function startWatchers(): void {
     { path: DOCUMENTATION_DIR, recursive: true },
     { path: KNOWLEDGE_DIR, recursive: true },
     { path: ALGORITHM_DIR, recursive: true },
+    { path: LEARNING_DIR, recursive: true },
+    { path: WISDOM_DIR, recursive: true },
+    { path: RESEARCH_DIR, recursive: true },
     { path: LIFEOS_DIR, recursive: false },
   ]
 
@@ -620,29 +623,80 @@ function stopWatchers(): void {
 let safetyTimer: ReturnType<typeof setInterval> | null = null
 const SAFETY_INTERVAL_MS = 60_000
 
-// Safety net for the recursive fs.watch above, which silently misses events on
-// macOS and leaves a freshly written KNOWLEDGE note absent from the in-memory
-// index until a full restart. This cheap tick rebuilds ONLY when a KNOWLEDGE
-// .md file is newer than the last index, so a missed watcher event self-heals
-// within a minute at near-zero idle cost.
-function knowledgeMaxMtimeMs(): number {
+// Safety net for recursive fs.watch above, which can miss events across
+// platforms and leave newly written or deleted documentation/memory notes
+// absent from the in-memory index until a full restart. Checks mtimes across
+// DOCUMENTATION/, ALGORITHM/, KNOWLEDGE/, WORK/*/ISA.md, LEARNING/, WISDOM/,
+// and RESEARCH/ (including directory mtimes for deletions) so missed watcher
+// events self-heal within a minute at low idle cost.
+function safeMtimeMs(path: string): number {
+  try {
+    return statSync(path).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
+function maxTreeMtimeMs(dir: string): number {
+  if (!existsSync(dir)) return 0
+  let max = safeMtimeMs(dir)
+  let entries: Dirent[]
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return max
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.name.startsWith("_")) continue
+    const entryPath = join(dir, entry.name)
+    if (entry.isDirectory()) {
+      max = Math.max(max, maxTreeMtimeMs(entryPath))
+    } else if (entry.isFile() && isMarkdownFile(entry.name)) {
+      max = Math.max(max, safeMtimeMs(entryPath))
+    }
+  }
+  return max
+}
+
+export function indexedSourcesMaxMtimeMs(): number {
   let max = 0
+
+  if (existsSync(SYSTEM_PROMPT_PATH)) {
+    max = Math.max(max, safeMtimeMs(SYSTEM_PROMPT_PATH))
+  }
+
+  max = Math.max(max, maxTreeMtimeMs(DOCUMENTATION_DIR))
+  max = Math.max(max, maxTreeMtimeMs(ALGORITHM_DIR))
+
   for (const domain of KNOWLEDGE_DOMAINS) {
-    const dir = join(KNOWLEDGE_DIR, domain)
-    if (!existsSync(dir)) continue
+    max = Math.max(max, maxTreeMtimeMs(join(KNOWLEDGE_DIR, domain)))
+  }
+
+  if (existsSync(WORK_DIR)) {
+    max = Math.max(max, safeMtimeMs(WORK_DIR))
     try {
-      for (const entry of readdirSync(dir, { withFileTypes: true })) {
-        if (!entry.isFile() || !entry.name.endsWith(".md")) continue
-        try {
-          max = Math.max(max, statSync(join(dir, entry.name)).mtimeMs)
-        } catch {
-          // Skip unreadable entry.
+      for (const entry of readdirSync(WORK_DIR, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name.startsWith("_")) continue
+        const isaPath = join(WORK_DIR, entry.name, "ISA.md")
+        if (existsSync(isaPath)) {
+          max = Math.max(max, safeMtimeMs(isaPath))
         }
       }
     } catch {
-      // Skip unreadable domain.
+      // Skip unreadable WORK directory.
     }
   }
+
+  for (const sub of LEARNING_SUBDIRS) {
+    max = Math.max(max, maxTreeMtimeMs(join(LEARNING_DIR, sub)))
+  }
+
+  for (const sub of WISDOM_SUBDIRS) {
+    max = Math.max(max, maxTreeMtimeMs(join(WISDOM_DIR, sub)))
+  }
+
+  max = Math.max(max, maxTreeMtimeMs(RESEARCH_DIR))
+
   return max
 }
 
@@ -650,7 +704,7 @@ function startSafetyRebuild(): void {
   stopSafetyRebuild()
   safetyTimer = setInterval(() => {
     const indexedAtMs = lastIndexedAt ? Date.parse(lastIndexedAt) : 0
-    if (knowledgeMaxMtimeMs() > indexedAtMs) buildFullIndex()
+    if (indexedSourcesMaxMtimeMs() > indexedAtMs) buildFullIndex()
   }, SAFETY_INTERVAL_MS)
 }
 

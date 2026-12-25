@@ -14,7 +14,7 @@ const tone = (token: string) => `color-mix(in srgb, var(${token}) calc(<alpha-va
 /* Ink: light shades read as primary text, mid as muted, dark as faint. */
 const neutralText = fold((shade) => tone(shade <= 400 ? "--ink-1" : shade <= 600 ? "--ink-2" : "--ink-3"), {
   ok: "var(--ink-1)", warn: "var(--ink-1)", err: "var(--ink-1)",
-  primary: { DEFAULT: "var(--ink-1)", foreground: "var(--ground)" },
+  primary: { DEFAULT: "var(--ink-1)", foreground: "var(--on-primary)" },
   accent: { DEFAULT: "var(--ink-1)", foreground: "var(--ink-1)" },
   destructive: { DEFAULT: "var(--ink-1)", foreground: "var(--ink-1)" },
   dim: { health: "var(--ink-1)", money: "var(--ink-1)", freedom: "var(--ink-1)", creative: "var(--ink-1)", relationships: "var(--ink-1)", rhythms: "var(--ink-1)" },
@@ -42,12 +42,12 @@ const config: Config = {
       'base': ['0.9375rem', { lineHeight: '1.5rem' }],  // 15px
       'lg': ['1.125rem', { lineHeight: '1.625rem' }],   // 18px
       'xl': ['1.25rem', { lineHeight: '1.75rem' }],     // 20px
-      // Keep legacy large-size utilities on the same 18–20px figure/title scale.
-      '2xl': ['var(--type-figure)', { lineHeight: '1.3' }],
-      '3xl': ['var(--type-figure)', { lineHeight: '1.3' }],
-      '4xl': ['var(--type-figure)', { lineHeight: '1.3' }],
-      '5xl': ['var(--type-figure)', { lineHeight: '1.3' }],
-      '6xl': ['var(--type-figure)', { lineHeight: '1.3' }],
+      // Keep legacy large-size utilities on the canonical figure/title scale.
+      '2xl': ['var(--fs-figure)', { lineHeight: '1.2' }],
+      '3xl': ['var(--fs-figure)', { lineHeight: '1.2' }],
+      '4xl': ['var(--fs-figure)', { lineHeight: '1.2' }],
+      '5xl': ['var(--fs-figure)', { lineHeight: '1.2' }],
+      '6xl': ['var(--fs-figure)', { lineHeight: '1.2' }],
     },
   	extend: {
   		/* Minimal rule: text, borders, rings and gradients never carry colour. Any chromatic
@@ -107,30 +107,30 @@ const config: Config = {
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',
   			card: {
-  				DEFAULT: 'hsl(var(--card))',
+  				DEFAULT: tone('--card'),
   				foreground: 'hsl(var(--card-foreground))'
   			},
   			primary: {
-  				DEFAULT: 'hsl(var(--primary))',
-  				foreground: 'hsl(var(--primary-foreground))'
+  				DEFAULT: tone('--primary'),
+  				foreground: tone('--on-primary')
   			},
   			secondary: {
   				DEFAULT: 'hsl(var(--secondary))',
   				foreground: 'hsl(var(--secondary-foreground))'
   			},
   			muted: {
-  				DEFAULT: 'hsl(var(--muted))',
+  				DEFAULT: tone('--card'),
   				foreground: 'hsl(var(--muted-foreground))'
   			},
   			accent: {
-  				DEFAULT: 'hsl(var(--accent))',
+  				DEFAULT: tone('--accent'),
   				foreground: 'hsl(var(--accent-foreground))'
   			},
   			destructive: {
   				DEFAULT: 'hsl(var(--destructive))',
   				foreground: 'hsl(var(--destructive-foreground))'
   			},
-  			border: 'hsl(var(--border))',
+  			border: tone('--border'),
   			ring: 'hsl(var(--ring))',
   			popover: {
   				DEFAULT: 'hsl(var(--popover))',
@@ -151,10 +151,10 @@ const config: Config = {
   			sm: 'calc(var(--radius) - 4px)'
   		},
   		fontFamily: {
-  			sans: ['Albert Sans', 'system-ui', 'sans-serif'],
-  			display: ['Outfit', 'Albert Sans', 'system-ui', 'sans-serif'],
-  			serif: ['Outfit', 'Albert Sans', 'system-ui', 'sans-serif'],
-  			mono: ['Fira Code', 'ui-monospace', 'monospace']
+  			sans: ['var(--font-sans)'],
+  			display: ['var(--font-display)'],
+  			serif: ['var(--font-display)'],
+  			mono: ['var(--font-mono)']
   		},
 
   		keyframes: {

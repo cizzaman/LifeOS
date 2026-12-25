@@ -2,7 +2,29 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
-import { PageShell, PageHeader, Panel, Pill, EmptyState } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  Pill,
+  StatTile,
+  EmptyState,
+  InfoTip,
+  Marker,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
+
+const GEAR_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Live Inventory Source",
+    body: "Categories, subgroups, items, notes, and open TODOs are parsed live from your gear markdown file with zero rebuild needed.",
+    mono: "~/.claude/LIFEOS/USER/GEAR.md\nGET /api/assets",
+  },
+  {
+    heading: "Network Topology & Privacy",
+    body: "Named LAN and smart-home devices are merged from the latest network topology snapshot. Device IP addresses carry data-sensitive and blur in Observer Mode.",
+  },
+];
 
 /**
  * Gear tab — everything the user owns, rendered live from USER/GEAR.md with its
@@ -97,20 +119,49 @@ export default function GearPage() {
     [data],
   );
 
+  const categoryCount = useMemo(
+    () => (data?.gear?.sections ?? []).filter((s) => s.items.length > 0 || s.todos.length > 0).length,
+    [data],
+  );
+
   return (
     <PageShell>
       <PageHeader
         title="Gear"
-        subtitle={
-          <>
-            Everything you own, by category — rendered live from{" "}
-            <code className="mono text-ink-2">USER/GEAR.md</code>.
-            {itemCount ? ` ${itemCount} items.` : ""}
-            {data?.networkEndpoints ? ` ${data.networkEndpoints} endpoints seen on the LAN.` : ""}
-            {data?.gear?.updated ? ` Inventory updated ${data.gear.updated}.` : ""}
-          </>
+        art="gear"
+        subtitle="Your personal inventory by category and live devices on your local network."
+        help="Searchable catalog of everything you own alongside named smart-home and network devices observed on your LAN."
+        techEyebrow="Gear & Inventory"
+        techSections={GEAR_TECH_SECTIONS}
+        actions={
+          data?.gear?.updated ? (
+            <span className="mono text-[12px] text-ink-3">Updated {data.gear.updated}</span>
+          ) : undefined
         }
       />
+
+      {data && itemCount > 0 && (
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <StatTile
+            dim="blue"
+            label="Tracked Gear"
+            value={itemCount}
+            tip="Total physical items listed across all categories in your personal inventory."
+          />
+          <StatTile
+            dim="neutral"
+            label="Categories"
+            value={categoryCount}
+            tip="Distinct equipment groups organizing your gear (compute, audio, travel, etc.)."
+          />
+          <StatTile
+            dim="ok"
+            label="LAN Endpoints"
+            value={data.networkEndpoints || networkDevices.length}
+            tip="Devices seen on your local network in the latest topology snapshot."
+          />
+        </div>
+      )}
 
       {data && itemCount > 0 && (
         <div className="flex flex-col gap-4">
@@ -121,7 +172,7 @@ export default function GearPage() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Filter by name, model, category…"
-              className="w-full pl-9 pr-3 py-2 rounded-[10px] bg-transparent border border-line-2 text-sm text-ink-1 placeholder:text-ink-3 focus:outline-none focus:border-[color:var(--accent-blue)]"
+              className="w-full pl-9 pr-3 py-2 rounded-[10px] bg-transparent border border-line-2 text-sm text-ink-1 placeholder:text-ink-3 focus:outline-none focus:border-[color:var(--primary)]"
             />
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -129,10 +180,10 @@ export default function GearPage() {
               <button
                 key={c}
                 onClick={() => setCat(c)}
-                className="mono text-[10px] uppercase tracking-[0.1em] px-2.5 py-1 rounded-[10px] border transition-colors hover:text-ink-1"
+                className="mono text-[12px] uppercase tracking-[0.08em] px-2.5 py-1 rounded-[10px] border transition-colors hover:text-ink-1 cursor-pointer"
                 style={
                   cat === c
-                    ? { background: "var(--primary-soft)", borderColor: "var(--accent-blue)", color: "var(--ink-1)" }
+                    ? { background: "var(--primary-soft)", borderColor: "var(--primary)", color: "var(--ink-1)" }
                     : { background: "transparent", borderColor: "var(--line-2)", color: "var(--ink-2)" }
                 }
               >
@@ -145,7 +196,7 @@ export default function GearPage() {
 
       {error && (
         <div className="flex items-center gap-2 text-ink-2 text-sm">
-          <span className="fig-key" style={{ color: "var(--warn)" }} aria-hidden />
+          <Marker dim="warn" />
           Couldn&apos;t reach Gear API: {error}
         </div>
       )}
@@ -163,14 +214,19 @@ export default function GearPage() {
 
       {networkDevices.length > 0 && (
         <section>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mb-3">
             <h2 className="label-caps">
               Network &amp; Smart Home (live)
             </h2>
-            <span className="mono text-[10px] text-ink-3">{networkDevices.length}</span>
+            <span className="mono text-[12px] text-ink-3">{networkDevices.length}</span>
             <Pill className="text-ink-3">
               topology snapshot
             </Pill>
+            <InfoTip
+              size="sm"
+              title="Live Network Devices"
+              text="Named devices discovered automatically from your latest local network topology scan. IP addresses blur in Observer Mode."
+            />
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {networkDevices.map((a, i) => (
@@ -203,7 +259,7 @@ function GearSectionBlock({ section }: { section: GearSection }) {
     <section>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mb-3">
         <h2 className="label-caps">{section.category}</h2>
-        <span className="mono text-[10px] text-ink-3">{section.items.length}</span>
+        <span className="mono text-[12px] text-ink-3">{section.items.length}</span>
       </div>
 
       {section.notes.length > 0 && (

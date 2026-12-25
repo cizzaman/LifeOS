@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { InfoTip, Marker } from "@/components/ui/chrome";
 
 interface LifeCardData {
   oneSentence: string;
@@ -104,17 +105,19 @@ export default function LifeCard() {
         )}
       </div>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         {Object.entries(data.files).map(([name, exists]) => (
-          <span key={name} className="flex items-center gap-1.5 mono text-[10px] uppercase tracking-[0.1em] text-ink-2">
-            <span
-              className="fig-key"
-              style={{ color: exists ? "var(--ok)" : "var(--ink-3)" }}
-              aria-hidden
-            />
+          <span key={name} className="inline-flex items-center gap-1.5 mono text-[12px] uppercase tracking-[0.06em] text-ink-2">
+            <Marker dim={exists ? "ok" : "neutral"} />
             {name}
           </span>
         ))}
+        <InfoTip
+          size="sm"
+          title="Context Files"
+          text="Indicates whether sparks, timeline, and current state files exist in your Telos directory."
+          label="About life card files"
+        />
       </div>
     </div>
   );

@@ -226,7 +226,7 @@ function normalizeVoice(v: any): LifeosVoiceSettings {
 
 // ─────────── CLI entry ───────────
 
-if (import.meta.main) {
+if ((import.meta as ImportMeta & { main?: boolean }).main) {
   try {
     const cfg = loadLifeosConfig();
     console.log(JSON.stringify(cfg, null, 2));

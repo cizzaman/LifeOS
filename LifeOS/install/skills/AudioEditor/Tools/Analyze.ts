@@ -11,8 +11,11 @@
  * Output: JSON edit decision list at <transcript>.edits.json
  */
 
+import { join } from "node:path";
+import { homedir } from "node:os";
 import { existsSync } from "fs";
-import { inference } from "../../../LIFEOS/TOOLS/Inference.ts";
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { inference }: typeof import("../../../LIFEOS/TOOLS/Inference.ts") = await import(join(process.env.HOME ?? homedir(), ".claude/LIFEOS/TOOLS/Inference.ts"));
 
 interface Chunk {
   text: string;

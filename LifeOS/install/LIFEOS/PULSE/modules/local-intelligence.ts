@@ -222,8 +222,8 @@ export async function handleRequest(req: Request, pathname: string): Promise<Res
       })
     }
     return Response.json(
-      { error: "not_yet_generated", hint: "POST /api/local-intelligence/refresh to kick off a run" },
-      { status: 404 }
+      { generated: false, error: "not_yet_generated", hint: "POST /api/local-intelligence/refresh to kick off a run" },
+      { status: 200, headers: { "Cache-Control": "no-cache" } }
     )
   }
   if (req.method === "POST" && pathname === "/api/local-intelligence/refresh") {

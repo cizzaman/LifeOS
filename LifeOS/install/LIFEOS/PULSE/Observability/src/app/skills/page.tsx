@@ -14,6 +14,8 @@ import {
   TabBar,
   Pill,
   Marker,
+  ColumnTip,
+  EmptyState,
 } from "@/components/ui/chrome";
 
 interface SkillMeta {
@@ -27,7 +29,6 @@ interface SkillMeta {
 
 // A skill is "private" purely by naming convention: its on-disk directory
 // starts with "_" and the rest is all-caps (e.g. _EXAMPLE, _MY_TOOL).
-// No skill names are hardcoded — whatever the user has that matches shows up.
 function isPrivateSkill(skill: SkillMeta): boolean {
   const key = skill.dir ?? skill.name;
   return key.startsWith("_") && key === key.toUpperCase();
@@ -47,17 +48,59 @@ function SkillsLanding({ skills }: { skills: SkillMeta[] }) {
   const [tab, setTab] = useState<"public" | "private">("public");
   const privateSkills = skills.filter(isPrivateSkill);
   const publicSkills = skills.filter((s) => !isPrivateSkill(s));
+  const withWorkflows = skills.filter((s) => s.hasWorkflows).length;
   const active = tab === "public" ? publicSkills : privateSkills;
 
   return (
     <PageShell>
       <PageHeader
+        art="skills"
         title="Skills"
-        subtitle="Domain-specific capabilities that activate on trigger phrases. Each skill bundles prompts, workflows, tools, and templates into a self-contained unit."
+        subtitle="Reusable capabilities that activate automatically when you ask for them."
+        help="Each skill packages instructions, workflows, and tools for a specific domain. Click any skill to read or edit its definition."
+        techTitle="Skills Architecture"
+        techEyebrow="Capability Units"
+        techSections={[
+          {
+            heading: "Trigger & Packaging",
+            body: "Domain-specific capabilities that activate on trigger phrases. Each skill bundles prompts, workflows, tools, and templates into a self-contained directory.",
+          },
+          {
+            heading: "Public vs. Private Convention",
+            body: "Directories prefixed with an underscore and written in ALL_CAPS are automatically treated as private personal integrations and masked in Observer mode.",
+            mono: "_PRIVATE_SKILL/SKILL.md",
+          },
+          {
+            heading: "API & Live Editing",
+            body: "Listed and edited directly against your local skills directory.",
+            mono: "GET /api/wiki/skills · GET/PUT /api/wiki/skills/:name",
+          },
+        ]}
       />
 
-      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(180px, 220px))" }}>
-        <StatTile label="Skills" value={skills.length} />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <StatTile
+          label="Total Skills"
+          value={skills.length}
+          dim="blue"
+          tip="All installed skills discovered in your skills directory."
+        />
+        <StatTile
+          label="Public"
+          value={publicSkills.length}
+          dim="ok"
+          tip="General-purpose skills shared across standard workflows."
+        />
+        <StatTile
+          label="Private"
+          value={privateSkills.length}
+          tip="Personal integrations prefixed with _ and ALL_CAPS; blurred in Observer mode."
+        />
+        <StatTile
+          label="With Workflows"
+          value={withWorkflows}
+          tip="Skills that ship structured multi-step workflow files in addition to SKILL.md."
+        />
       </div>
 
       <TabBar
@@ -71,37 +114,91 @@ function SkillsLanding({ skills }: { skills: SkillMeta[] }) {
 
       {tab === "private" && (
         <p className="-mt-2 text-[13px] text-ink-3">
-          Prefixed with _ and all-caps — personal integrations and platform-specific
-          automations, read live from your skills directory.
+          Personal integrations and platform-specific automations read live from your local skills directory.
         </p>
       )}
 
       {/* Private skills describe personal domains — Observer mode blurs them. */}
-      <div
-        className="grid gap-3"
-        style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}
-        data-sensitive={tab === "private" ? "" : undefined}
-      >
-        {active.map((skill) => (
-          <SkillCard key={skill.name} skill={skill} />
-        ))}
-      </div>
-    </PageShell>
-  );
-}
-
-function SkillCard({ skill }: { skill: SkillMeta }) {
-  return (
-    <Link href={`/skills?name=${encodeURIComponent(skill.name)}`} className="block">
-      <Panel hover className="h-full flex flex-col gap-2">
-        <span className="font-medium text-ink-1 break-words">{skill.name}</span>
-        <p className="text-[13px] leading-relaxed text-ink-2 break-words">{skill.description}</p>
-        <div className="flex items-center gap-3 mt-auto pt-1">
-          <Pill>{skill.effort}</Pill>
-          {skill.hasWorkflows && <Pill>workflows</Pill>}
-        </div>
+      <Panel className="p-0 overflow-hidden" data-sensitive={tab === "private" ? "" : undefined}>
+        {active.length === 0 ? (
+          <EmptyState
+            title={`No ${tab} skills found`}
+            hint={
+              tab === "private"
+                ? "Private skills use an underscore ALL_CAPS folder name."
+                : "No public skills were discovered."
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto" data-sensitive={tab === "private" ? "" : undefined}>
+            <table className="w-full text-left">
+              <thead>
+                <tr className="border-b border-line-2">
+                  <th className="py-2.5 px-4 w-52">
+                    <ColumnTip label="Skill" tip="Skill name and directory identifier. Click to open and edit." />
+                  </th>
+                  <th className="py-2.5 px-4">
+                    <ColumnTip label="Triggers & Scope" tip="Description and trigger cues telling the assistant when to load this skill." />
+                  </th>
+                  <th className="py-2.5 px-4 w-32">
+                    <ColumnTip label="Effort" tip="Configured reasoning or execution effort tier for this skill." />
+                  </th>
+                  <th className="py-2.5 px-4 w-32">
+                    <ColumnTip label="Workflows" tip="Whether this skill includes dedicated step-by-step workflow files." />
+                  </th>
+                  <th className="py-2.5 px-4 w-32 text-right">
+                    <ColumnTip label="Updated" tip="Date the skill definition was last modified on disk." align="right" />
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-1">
+                {active.map((skill) => (
+                  <tr
+                    key={skill.name}
+                    className="hover:bg-[color:var(--surface-3)] transition-colors align-top"
+                  >
+                    <td className="py-3 px-4">
+                      <Link
+                        href={`/skills?name=${encodeURIComponent(skill.name)}`}
+                        className="font-medium text-[14px] text-ink-1 hover:text-[color:var(--primary)] transition-colors break-words"
+                      >
+                        {skill.name}
+                      </Link>
+                    </td>
+                    <td className="py-3 px-4 text-[13px] text-ink-2 leading-relaxed break-words">
+                      <Link
+                        href={`/skills?name=${encodeURIComponent(skill.name)}`}
+                        className="block text-ink-2 hover:text-ink-1 transition-colors"
+                      >
+                        {skill.description}
+                      </Link>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <Pill>{skill.effort || "standard"}</Pill>
+                    </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      {skill.hasWorkflows ? (
+                        <Pill dim="ok">workflows</Pill>
+                      ) : (
+                        <span className="mono text-[12px] text-ink-3">—</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap mono text-[12px] text-ink-3">
+                      {skill.lastModified
+                        ? new Date(skill.lastModified).toLocaleDateString("en-US", {
+                            month: "short",
+                            day: "numeric",
+                          })
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </Panel>
-    </Link>
+    </PageShell>
   );
 }
 
@@ -127,7 +224,7 @@ function SkillDetailView({ skill }: { skill: SkillDetail }) {
   });
 
   const btnBase =
-    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border mono text-[11px] uppercase tracking-[0.12em] cursor-pointer transition-colors hover:border-[color:var(--accent-blue)] hover:text-ink-1";
+    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border mono text-[12px] uppercase tracking-[0.08em] cursor-pointer transition-colors hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] hover:text-ink-1";
 
   const isPrivate = skill.name.startsWith("_") && skill.name === skill.name.toUpperCase();
 
@@ -136,14 +233,18 @@ function SkillDetailView({ skill }: { skill: SkillDetail }) {
       className="max-w-4xl mx-auto w-full px-4 sm:px-6 py-6 flex flex-col gap-4"
       data-sensitive={isPrivate ? "" : undefined}
     >
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-3">
-          <Link href="/skills" aria-label="Back to skills" className="text-ink-3 hover:text-ink-1 transition-colors">
+      <div className="flex items-center justify-between flex-wrap gap-4 pb-4 border-b border-line-1">
+        <div className="flex items-center gap-3 min-w-0">
+          <Link
+            href="/skills"
+            aria-label="Back to skills"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-[10px] border border-[color:var(--border)] text-ink-2 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] hover:text-ink-1 transition-colors shrink-0"
+          >
             <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
           </Link>
           <div className="min-w-0">
-            <h1 className="text-ink-1 break-words">{skill.name}</h1>
-            <p className="mt-0.5 mono text-[11px] text-ink-3">
+            <h1 className="page-title text-ink-1 break-words">{skill.name}</h1>
+            <p className="mt-0.5 mono text-[12px] text-ink-3">
               {skill.wordCount} words ·{" "}
               {new Date(skill.lastModified).toLocaleDateString("en-US", {
                 month: "short",
@@ -158,9 +259,10 @@ function SkillDetailView({ skill }: { skill: SkillDetail }) {
           {editing ? (
             <>
               <button
+                type="button"
                 onClick={() => mutation.mutate(editContent)}
                 disabled={mutation.isPending}
-                className={`${btnBase} border-line-3 text-ink-1`}
+                className={`${btnBase} border-[color:var(--primary)] bg-[color:var(--primary-soft)] text-ink-1`}
                 style={{
                   cursor: mutation.isPending ? "not-allowed" : "pointer",
                   opacity: mutation.isPending ? 0.6 : 1,
@@ -170,6 +272,7 @@ function SkillDetailView({ skill }: { skill: SkillDetail }) {
                 Save
               </button>
               <button
+                type="button"
                 onClick={() => {
                   setEditing(false);
                   setEditContent(skill.content);
@@ -181,6 +284,7 @@ function SkillDetailView({ skill }: { skill: SkillDetail }) {
             </>
           ) : (
             <button
+              type="button"
               onClick={() => {
                 setEditing(true);
                 setEditContent(skill.content);
@@ -204,7 +308,7 @@ function SkillDetailView({ skill }: { skill: SkillDetail }) {
         <textarea
           value={editContent}
           onChange={(e) => setEditContent(e.target.value)}
-          className="w-full h-[600px] rounded-[10px] p-4 text-[13px] mono resize-y bg-transparent border border-line-2 text-ink-1 outline-none focus:border-[color:var(--accent-blue)] transition-colors"
+          className="w-full h-[600px] rounded-[10px] p-4 text-[13px] mono resize-y bg-transparent border border-line-2 text-ink-1 outline-none focus:border-[color:var(--primary)] transition-colors"
           spellCheck={false}
         />
       ) : (
@@ -254,7 +358,7 @@ function SkillsPageInner() {
 
   return (
     <div className="flex items-center justify-center h-full">
-      <div className="text-[13px] text-ink-3">Loading...</div>
+      <div className="text-[13px] text-ink-3">Loading…</div>
     </div>
   );
 }
@@ -264,7 +368,7 @@ export default function SkillsPage() {
     <Suspense
       fallback={
         <div className="flex items-center justify-center h-full">
-          <div className="text-[13px] text-ink-3">Loading...</div>
+          <div className="text-[13px] text-ink-3">Loading…</div>
         </div>
       }
     >

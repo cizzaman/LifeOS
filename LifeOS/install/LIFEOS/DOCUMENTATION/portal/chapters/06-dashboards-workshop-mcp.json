@@ -1,0 +1,100 @@
+{
+  "id": "06-dashboards-workshop-mcp",
+  "number": "06",
+  "partId": "utvidbarhet-mcp",
+  "title": "Dashbord, Workshop, MCP og isolert PDF-eksport",
+  "summary": "Hvordan egne dashbord, automasjoner, opphavsløse sandkasser, operasjonskatalog, menneskelig godkjenningsport og nettverksisolert PDF-utskrift utvider LifeOS trygt.",
+  "sources": [
+    "LifeOS/install/LIFEOS/PULSE/lib/operation-catalog.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/action-catalog.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/mcp-allowlist.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/user-pages.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/dashboards.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/automations.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/workshop.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/mcp-server.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/approvals.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/docs-portal.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/pdf-renderer.ts"
+  ],
+  "pages": [
+    "/dashboards",
+    "/automations",
+    "/workshop",
+    "/approvals",
+    "/pages"
+  ],
+  "sections": [
+    {
+      "id": "catalog-and-approvals",
+      "heading": "Operasjonskatalog og menneskelig godkjenningsport",
+      "body": "Alle registrerte API-operasjoner og MCP-verktøy samles i `operation-catalog.ts` med eksplisitt modulnavn, les- eller skriv-omfang og bekreftelsesflagg. Skrivende handlinger merket `confirm: true` kan bare bestilles av maskiner eller automasjoner, mens kun en interaktiv nettleserøkt på `/approvals` kan godkjenne dem og vise eventuelle engangshemmeligheter."
+    },
+    {
+      "id": "sandboxes-and-mcp",
+      "heading": "Opphavsløse sandkasser og default-deny MCP",
+      "body": "Egne brukersider (`user-pages.ts`) og Workshop-blokker isoleres i opphavsløse `iframe`-sandkasser uten `allow-same-origin` og med streng CSP `connect-src 'none'`. Eksterne MCP-servere i fjerne kanaler er skrudd av som standard og åpnes bare eksplisitt via `LIFEOS_REMOTE_MCP_ALLOWLIST` (`mcp-allowlist.ts`)."
+    },
+    {
+      "id": "isolated-pdf-export",
+      "heading": "Valgfri nettverksisolert PDF-renderer",
+      "body": "Når `[modules].export_pdf` er aktivert og lokal Chromium finnes, kan `/api/docs/pdf` og `POST /api/export/pdf` generere A4-PDF gjennom `PULSE/lib/pdf-renderer.ts`. Rendereren inliner kun tillatte lokale CSS- og fontressurser som `data:`-URI, setter en unik CSP-nonce per kjøring, starter Chromium med `--host-resolver-rules=MAP * ~NOTFOUND`, og begrenser samtidighet med en to-slots semafor. Uten Chromium svarer API-et ryddig `501` med fallback til `/docs/print`."
+    }
+  ],
+  "rules": [
+    {
+      "id": "ext-human-confirmation",
+      "title": "Maskiner kan aldri selvgodkjenne bekreftelseskrav",
+      "detail": "Token-autentiserte kall, MCP-klienter og automasjoner nektes alltid å godkjenne eller avvise oppføringer i `/approvals`."
+    },
+    {
+      "id": "ext-pdf-zero-network",
+      "title": "Null utgående nettverk under PDF-rendering",
+      "detail": "Eksterne lenker strippes før utskrift, og Chromium startes alltid med `--host-resolver-rules=MAP * ~NOTFOUND` og streng `default-src 'none'` CSP."
+    },
+    {
+      "id": "ext-docs-idempotent-update",
+      "title": "Maksimalt én åpen dokumentasjonsoppdatering",
+      "detail": "`POST /api/docs/request-update` oppretter høyst ett åpent ønske med `purpose = documentation` og returnerer den eksisterende oppgaven ved gjentatte klikk."
+    }
+  ],
+  "code": [
+    {
+      "label": "Operasjons- og MCP-register",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/operation-catalog.ts",
+      "note": "Sentral registrering, modulfiltrering, lesemodus-vakt og bekreftelsessperre."
+    },
+    {
+      "label": "Handlingskatalog",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/action-catalog.ts",
+      "note": "Definerer bekreftbare handlinger og valideringsregler for godkjenningskøen."
+    },
+    {
+      "label": "Godkjenningskø og engangshemmeligheter",
+      "path": "LifeOS/install/LIFEOS/PULSE/modules/approvals.ts",
+      "note": "Behandler `/api/approvals/*` og engangsvisning med `no-store` og `no-referrer`."
+    },
+    {
+      "label": "Nettverksisolert PDF-renderer",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/pdf-renderer.ts",
+      "note": "Lokal asset-inlining, per-render CSP-nonce, 2-slots semafor, 20s tidsgrense og grasiøs `501`."
+    }
+  ],
+  "docs": [
+    "Skills__SkillSystem",
+    "Hooks__HookSystem",
+    "Tools__Tools"
+  ],
+  "terms": [
+    "mcp",
+    "operation-catalog",
+    "approval-gate",
+    "workshop-sandbox",
+    "pdf-isolation"
+  ],
+  "figure": {
+    "kind": "steps",
+    "id": "approval-and-update-steps",
+    "caption": "Firestegs prosess for å oppdage kodeavvik, bestille idempotent oppdatering, verifisere og stemple dokumentasjonen."
+  }
+}

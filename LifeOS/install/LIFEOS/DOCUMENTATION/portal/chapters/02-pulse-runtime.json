@@ -1,0 +1,101 @@
+{
+  "id": "02-pulse-runtime",
+  "number": "02",
+  "partId": "kjerne-sikkerhet",
+  "title": "Pulse-kjøretid, modulbrytere og lokal lagring",
+  "summary": "Hvordan én lokal Bun-prosess driver HTTP-API, cron-jobber, statisk grensesnitt, modulbrytere og lokal SQLite WAL-lagring uten skyavhengigheter.",
+  "sources": [
+    "LifeOS/install/LIFEOS/PULSE/PULSE.toml.example",
+    "LifeOS/install/LIFEOS/PULSE/pulse.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/cron-scripts.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/sqlite-inspector.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/wiki.ts"
+  ],
+  "pages": [
+    "/agents",
+    "/ledger",
+    "/performance",
+    "/usage",
+    "/memory",
+    "/docs"
+  ],
+  "sections": [
+    {
+      "id": "single-daemon",
+      "heading": "Én lokal prosess på loopback",
+      "body": "Pulse kjører som én samlet Bun-prosess bundet til `127.0.0.1:31337`. Den leverer den statiske Next.js-eksporten fra `Observability/out`, betjener alle `/api/*`-ruter, kjører planlagte cron-jobber og overvåker filendringer i dokumentasjon og minne."
+    },
+    {
+      "id": "module-gating",
+      "heading": "Konfigurerbare modulbrytere",
+      "body": "Hver valgfri flate styres i `PULSE.toml` og kan overstyres lokalt i `PULSE.user.toml`. Når en modul slås av, lastes den ikke ved oppstart, rutene svarer `404`, søk og snarveier filtrerer den bort, og `/privacy` utelater tjenesten helt."
+    },
+    {
+      "id": "local-sqlite",
+      "heading": "Lokal SQLite WAL og ferskhet",
+      "body": "All vedvarende kjøretidstilstand lagres i lokale SQLite-databaser (`wishes.sqlite`, `ops.sqlite` og `ai-studio.sqlite`) utenfor git-sporet kildekode. Databasene bruker `WAL`-modus, fremmednøkler og `BEGIN IMMEDIATE`-transaksjoner, og `sqlite-inspector.ts` verifiserer at lagringen ligger på lokalt filsystem og passerer `PRAGMA integrity_check`."
+    }
+  ],
+  "rules": [
+    {
+      "id": "runtime-loopback-only",
+      "title": "Alltid bundet til loopback",
+      "detail": "Pulse skal bare lytte på `127.0.0.1` og publiseres kontrollert over Tailscale Serve, aldri direkte mot åpent nettverk."
+    },
+    {
+      "id": "runtime-no-network-sqlite",
+      "title": "SQLite kun på lokalt filsystem",
+      "detail": "Databaser skal aldri plasseres på NFS, SMB eller nettverksmonterte volumer der WAL-låsing kan korrumpere filer."
+    },
+    {
+      "id": "runtime-opt-in-surfaces",
+      "title": "Maskinspesifikke flater er av som standard",
+      "detail": "Valgfrie lyttere og eksterne renderere som `syslog`, `imessage`, `da`, `air` og `export_pdf` starter avslått inntil operatøren slår dem på."
+    },
+    {
+      "id": "runtime-cron-script-detection",
+      "title": "Manglende script slår bare av sin egen jobb",
+      "detail": "Ved oppstart slås en script-jobb av når et script den faktisk kjører, mangler. Bare programordet og argumentene telles; miljøverdier og verktøymønstre som `Bash(...)` tolkes aldri som stier (`lib/cron-scripts.ts`)."
+    }
+  ],
+  "code": [
+    {
+      "label": "Konfigurasjonsmal",
+      "path": "LifeOS/install/LIFEOS/PULSE/PULSE.toml.example",
+      "note": "Standard modulbrytere, varselruting, stilletid, MCP-policy og felles cron-jobber."
+    },
+    {
+      "label": "Cron og prosessverktøy",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib.ts",
+      "note": "Konfigurasjonslasting med miljøvariabelutvidelse, sikker cron-parsing, `collectProc`-tidsgrense og utsendingsruter."
+    },
+    {
+      "label": "SQLite-inspektør",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/sqlite-inspector.ts",
+      "note": "Verifiserer `WAL`, integritetssjekk og lokalt filsystem via `/proc/mounts`."
+    },
+    {
+      "label": "Dokumentasjonsportal-API",
+      "path": "LifeOS/install/LIFEOS/PULSE/modules/docs-portal.ts",
+      "note": "Leverer kapittelmanifest, fire live vedlegg, SHA-256 driftstatus og idempotent oppdateringsbestilling."
+    }
+  ],
+  "docs": [
+    "Pulse__PulseSystem",
+    "Pulse__PulseMetadata",
+    "Observability__ObservabilitySystem",
+    "Memory__MemorySystem"
+  ],
+  "terms": [
+    "pulse",
+    "module-switch",
+    "sqlite-wal",
+    "freshness-summary"
+  ],
+  "figure": {
+    "kind": "bars",
+    "id": "domain-distribution",
+    "caption": "Fordeling av aktive sider, moduler, operasjoner og verktøy på tvers av hovedområdene i LifeOS."
+  }
+}

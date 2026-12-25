@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
   Braces,
   FileText,
   RefreshCw,
@@ -18,30 +17,17 @@ import {
   Pill,
   Marker,
   EmptyState,
+  InfoTip,
+  PipelineDiagram,
   dimStyle,
   type TabSpec,
+  type PipelineStage,
 } from "@/components/ui/chrome";
 import Md from "@/components/Md";
 
 /**
  * Algorithm tab — the complete thinking chain, visible, summarized, editable.
- *
- * RULES & FILES is the primary surface and the landing tab: every file the
- * Algorithm system comprises — system prompt, context hooks, doctrine, ISA
- * system, run-layer hooks, on-demand rules — browsable and editable in one
- * place. Each file carries an AI-generated card: what it performs, when it
- * fires, how it affects the whole system. Doctrine edits run the REAL
- * versioning workflow (new v-file, changelog, LATEST, git commit); everything
- * else saves in place (TS syntax-gated for hooks) and git-commits in the
- * file's own repo.
- *
- * HOW IT WORKS is the simple explanation: one auto-generated plain-language
- * overview (server regenerates it whenever any chain file changes — the page
- * is never stale by design), the loop visual, and the teeth.
- *
- * Holds ZERO data and ZERO write logic: everything comes from
- * /api/algorithm-tab. The whitelist of what's editable lives server-side;
- * this page can't invent a path.
+ * Data: /api/algorithm-tab, /api/algorithm-tab/file, /api/algorithm-tab/doctrine, /api/evals.
  */
 
 type Stage = "context" | "doctrine" | "isa" | "run" | "ondemand";
@@ -84,26 +70,24 @@ const TABS: TabSpec<TabId>[] = [
 ];
 
 const STAGE_META: Record<Stage, { label: string; desc: string }> = {
-  context: { label: "Every turn", desc: "Loaded before the first token — the standing context and the hooks that inject it." },
+  context: { label: "Every turn", desc: "Loaded before the first token — standing context and the hooks that inject it." },
   doctrine: { label: "The Algorithm", desc: "The doctrine itself — versioned, never edited in place — and its full history." },
   isa: { label: "ISA system", desc: "Where 'done' gets written down, synced, committed, and rendered." },
   run: { label: "During a run", desc: "The live layer — nudges and gates that fire while work happens." },
   ondemand: { label: "On demand", desc: "Rule files pulled in when their trigger fires — never resident." },
 };
 
-// The loop, as it actually runs. File chips jump to that file.
 const FLOW: { name: string; desc: string; files: string[] }[] = [
-  { name: "Load", desc: "System prompt (constitutional, wins conflicts) + CLAUDE.md @-imports + hook-injected context and memory.", files: ["system-prompt", "claude-md", "load-context-hook", "load-memory-hook"] },
+  { name: "Load", desc: "System prompt (constitutional, wins conflicts) + CLAUDE.md imports + hook-injected context and memory.", files: ["system-prompt", "claude-md", "load-context-hook", "load-memory-hook"] },
   { name: "Judge", desc: "Trivial turn or a run? Discovered from the work, never a rubric. A principal depth directive outranks judgment.", files: ["doctrine", "nudge-hook"] },
   { name: "Articulate", desc: "Done gets written down first: an ISA whose claims each name the probe that would falsify them, plus anti-claims.", files: ["isa-format", "isa-skill"] },
-  { name: "Climb", desc: "Build against the ISA. Skills, agents, research as needed; deterministic nudges fire the moment a question is answerable.", files: ["nudge-hook", "isasync-hook"] },
+  { name: "Climb", desc: "Build against the ISA. Skills, agents, and research as needed; deterministic nudges fire as questions become answerable.", files: ["nudge-hook", "isasync-hook"] },
   { name: "Verify", desc: "No claim closes without tool evidence of the right modality. Hooks block mechanically; 'should work' is forbidden.", files: ["verification-gate", "verification-expanded", "checkpoint-hook"] },
-  { name: "Learn", desc: "The run leaves a trail: ISA deltas, reflections, learnings routed to where they structurally live.", files: ["self-healing", "changelog"] },
-  { name: "Respond", desc: "The ONE output format — answer first, CHANGE/VERIFY evidence when work mutated things. Gated on Stop.", files: ["system-prompt", "format-gate", "stop-gates"] },
+  { name: "Learn", desc: "The run leaves a trail: ISA deltas, reflections, and learnings routed to where they structurally live.", files: ["self-healing", "changelog"] },
+  { name: "Respond", desc: "The single output format — answer first, CHANGE/VERIFY evidence when work mutated things. Gated on Stop.", files: ["system-prompt", "format-gate", "stop-gates"] },
 ];
 
-const pillButton = "text-[12px] px-2.5 py-1 rounded-full transition-opacity hover:opacity-80";
-
+const pillButton = "mono text-[12px] px-2.5 py-1 rounded-[10px] transition-opacity hover:opacity-80 cursor-pointer";
 const REFRESH_MS = 60_000;
 
 function ago(ts: string | null | undefined): string {
@@ -135,15 +119,12 @@ export default function AlgorithmPage() {
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // doctrine-specific state (versioned flow, lives inside the Files surface)
-  const [doctrineVersion, setDoctrineVersion] = useState<string | null>(null); // null = current
+  // doctrine-specific state
+  const [doctrineVersion, setDoctrineVersion] = useState<string | null>(null);
   const [docBump, setDocBump] = useState<"patch" | "feature">("patch");
   const [docNote, setDocNote] = useState("");
 
   const [regenerating, setRegenerating] = useState(false);
-  // The regenerate poll starts in a click handler, not an effect — hold its id
-  // so unmount can clear it (it otherwise runs for up to 15 minutes).
-  // ported from public PR #1735, @elhoim
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current); }, []);
 
@@ -161,10 +142,11 @@ export default function AlgorithmPage() {
   }, [load]);
 
   useEffect(() => {
-    const loadEvals = () => fetch("/api/evals")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => setEvals(d?.suites ?? []))
-      .catch(() => {});
+    const loadEvals = () =>
+      fetch("/api/evals")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => setEvals(d?.suites ?? []))
+        .catch(() => {});
     loadEvals();
     const t = setInterval(loadEvals, REFRESH_MS);
     return () => clearInterval(t);
@@ -175,6 +157,7 @@ export default function AlgorithmPage() {
     if (h === "how") setTab("how");
     else if (h) { setSelectedId(h); setTab("files"); }
   }, []);
+
   const switchTab = (t: TabId) => {
     setTab(t);
     window.history.replaceState(null, "", t === "files" ? window.location.pathname : "#how");
@@ -182,7 +165,6 @@ export default function AlgorithmPage() {
 
   const isDoctrine = selectedId === "doctrine";
 
-  // ── file loading ──
   const loadFile = useCallback((id: string, version?: string | null) => {
     setFileLoading(true);
     const qs = version ? `?id=${id}&version=${version}` : `?id=${id}`;
@@ -209,7 +191,6 @@ export default function AlgorithmPage() {
     window.history.replaceState(null, "", `#${id}`);
   };
 
-  // ── saves ──
   const saveInPlace = async () => {
     if (!file) return;
     setSaving(true);
@@ -227,8 +208,8 @@ export default function AlgorithmPage() {
       const fresh = await loadFile(selectedId);
       setFile(fresh);
       load();
-    } catch (e: any) {
-      setSaveMsg(String(e?.message ?? e));
+    } catch (e: unknown) {
+      setSaveMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -252,8 +233,8 @@ export default function AlgorithmPage() {
       const fresh = await loadFile("doctrine");
       setFile(fresh);
       load();
-    } catch (e: any) {
-      setSaveMsg(String(e?.message ?? e));
+    } catch (e: unknown) {
+      setSaveMsg(e instanceof Error ? e.message : String(e));
     } finally {
       setSaving(false);
     }
@@ -282,33 +263,68 @@ export default function AlgorithmPage() {
         } catch { /* keep polling */ }
       }, 5000);
       pollRef.current = poll;
-    } catch (e: any) {
-      setError(String(e?.message ?? e));
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e));
       setRegenerating(false);
     }
   };
 
   const editorClass =
-    "w-full h-[65vh] bg-transparent border border-line-2 rounded-[10px] p-4 text-[13px] leading-relaxed text-ink-1 mono resize-y focus:outline-none focus:border-[color:var(--accent-blue)]";
+    "w-full h-[65vh] bg-transparent border border-line-2 rounded-[10px] p-4 text-[13px] leading-relaxed text-ink-1 mono resize-y focus:outline-none focus:border-[color:var(--primary)]";
 
   const nextPatch = data?.version.replace(/\.(\d+)$/, (_, p) => `.${Number(p) + 1}`);
   const nextFeature = data?.version.replace(/^(\d+)\.(\d+)\..*$/, (_, a, f) => `${a}.${Number(f) + 1}.0`);
 
+  const pipelineStages: PipelineStage[] = useMemo(
+    () =>
+      FLOW.map((step, i) => ({
+        id: step.name.toLowerCase(),
+        label: `${i + 1}. ${step.name}`,
+        count: step.files.filter((fid) => data?.chain.some((c) => c.id === fid)).length,
+        status: i === 4 ? "active" : "ok",
+        tip: step.desc,
+      })),
+    [data]
+  );
+
   return (
     <PageShell className="max-w-[1400px]">
       <PageHeader
+        art="algorithm"
         title={
           <span className="flex flex-wrap items-center gap-3">
-            Algorithm
+            <span>Algorithm</span>
             {data && <Pill>v{data.version}</Pill>}
             {data?.generating && (
-              <span className="flex items-center gap-1.5 text-[11px] text-ink-3 normal-case tracking-normal">
-                <RefreshCw className="w-3 h-3 animate-spin" strokeWidth={1.5} /> refreshing explanations…
+              <span className="inline-flex items-center gap-1.5 mono text-[12px] text-ink-3 normal-case tracking-normal">
+                <RefreshCw className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} /> refreshing explanations…
               </span>
             )}
           </span>
         }
-        subtitle="Every rule, hook, and doctrine file the system thinks with — read it, understand it, edit it. The page keeps itself current: change anything and the explanations regenerate."
+        subtitle="Inspect and edit the rules, hooks, and doctrine that guide how LifeOS thinks."
+        help="Browse every file in the thinking chain with auto-generated plain-language summaries, or view the step-by-step execution loop."
+        techTitle="Algorithm Chain & Versioning"
+        techEyebrow="Thinking Chain"
+        techSections={[
+          {
+            heading: "Auto-Updating Explanations",
+            body: "Whenever any file in the thinking chain changes, the server automatically regenerates per-file cards and the plain-language overview so documentation stays current.",
+          },
+          {
+            heading: "Doctrine Versioning Workflow",
+            body: "Doctrine edits never overwrite prior history in place — saving writes a new frozen v{next}.md, prepends the changelog entry, updates LATEST, and git-commits all three.",
+          },
+          {
+            heading: "Safe In-Place Edits",
+            body: "Markdown files commit to their own repo on save; hook scripts are TypeScript syntax-checked server-side before reaching disk. All writes are mtime conflict-guarded (HTTP 409).",
+          },
+          {
+            heading: "API Surface",
+            body: "All editable paths are whitelisted server-side.",
+            mono: "GET /api/algorithm-tab\nGET/POST /api/algorithm-tab/file\nPOST /api/algorithm-tab/doctrine\nGET /api/evals",
+          },
+        ]}
       />
 
       <TabBar
@@ -316,19 +332,21 @@ export default function AlgorithmPage() {
         active={tab}
         onChange={switchTab}
         right={
-          <div className="flex items-center gap-2 mono text-[10px] text-ink-3">
+          <div className="flex items-center gap-2 mono text-[12px] text-ink-3">
             <Marker dim={error ? "err" : "ok"} />
-            <span className="whitespace-nowrap">{error ? "offline" : data ? `updated ${ago(data.generated_at)}` : "loading…"}</span>
+            <span className="whitespace-nowrap">
+              {error ? "offline" : data ? `updated ${ago(data.generated_at)}` : "loading…"}
+            </span>
           </div>
         }
       />
 
       {error && (
-        <div className="flex items-center gap-2 text-ink-2 text-sm">
+        <div className="flex items-center gap-2 text-ink-2 text-[14px]">
           <Marker dim="err" /> Couldn&apos;t reach the Algorithm API: {error}
         </div>
       )}
-      {!data && !error && <div className="text-ink-3 text-sm">Loading…</div>}
+      {!data && !error && <div className="text-ink-3 text-[13px]">Loading…</div>}
 
       {/* ════ RULES & FILES — the primary surface ════ */}
       {data && tab === "files" && (
@@ -341,29 +359,37 @@ export default function AlgorithmPage() {
               const meta = STAGE_META[stage];
               return (
                 <div key={stage}>
-                  <div className="mb-1.5 px-1">
+                  <div className="mb-1.5 px-1 flex items-center gap-1.5">
                     <span className="label-caps">{meta.label}</span>
+                    <InfoTip size="sm" title={meta.label} text={meta.desc} label={`About ${meta.label}`} />
                   </div>
                   <Panel className="p-1.5 max-sm:p-1.5 flex flex-col gap-0.5">
                     {files.map((f) => (
                       <button
                         key={f.id}
+                        type="button"
                         onClick={() => selectFile(f.id)}
-                        className={`flex items-center gap-2 text-left px-2.5 py-2 rounded-[10px] border text-[13px] transition-colors ${selectedId === f.id ? "border-[color:var(--accent-blue)] bg-[color:var(--primary-soft)] text-ink-1" : "border-transparent text-ink-2 hover:text-ink-1"}`}
-                        title={f.rel}
+                        className={`flex items-center gap-2 text-left px-2.5 py-2 rounded-[10px] border text-[13px] transition-colors cursor-pointer ${
+                          selectedId === f.id
+                            ? "border-[color:var(--primary)] bg-[color:var(--primary-soft)] text-ink-1"
+                            : "border-transparent text-ink-2 hover:text-ink-1"
+                        }`}
                       >
-                        {f.kind === "code" ? <Braces className="w-3.5 h-3.5 shrink-0 text-ink-3" strokeWidth={1.5} /> : <FileText className="w-3.5 h-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />}
+                        {f.kind === "code" ? (
+                          <Braces className="w-3.5 h-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
+                        ) : (
+                          <FileText className="w-3.5 h-3.5 shrink-0 text-ink-3" strokeWidth={1.5} />
+                        )}
                         <span className="flex-1 min-w-0 break-words">{f.name}</span>
-                        <span className="mono text-[10px] text-ink-3">{kb(f.bytes)}B</span>
+                        <span className="mono text-[12px] text-ink-3 shrink-0">{kb(f.bytes)}B</span>
                       </button>
                     ))}
                   </Panel>
                 </div>
               );
             })}
-            <p className="text-[11px] text-ink-3 px-1 leading-snug">
-              Everything is editable. Markdown saves bump freshness and git-commit in the file&apos;s own repo;
-              hook source is syntax-checked before it can reach disk; doctrine edits always cut a new version.
+            <p className="text-[12px] text-ink-3 px-1 leading-relaxed">
+              Every file is editable. Hook code is syntax-checked before saving, and doctrine edits cut a new frozen version.
             </p>
           </div>
 
@@ -376,17 +402,33 @@ export default function AlgorithmPage() {
                   <PanelHeader
                     title={`${selectedSpec.name} — what this does`}
                     meta={selectedSpec.summary ? `generated ${ago(selectedSpec.summary.generated_at)}` : undefined}
-                    actions={selectedSpec.summary?.stale ? <Pill title="File changed since this card was written — regenerating on the next pass">refreshing</Pill> : undefined}
+                    actions={
+                      selectedSpec.summary?.stale ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          <Pill dim="warn">refreshing</Pill>
+                          <InfoTip
+                            size="sm"
+                            title="Refreshing summary"
+                            text="This file changed since its summary was written. The server regenerates it on the next pass."
+                            label="About refreshing summary"
+                          />
+                        </span>
+                      ) : undefined
+                    }
                   />
-                  <div className="text-[12px] text-ink-3 mb-2 leading-snug">
+                  <div className="text-[12px] text-ink-3 mb-2 leading-relaxed">
                     {selectedSpec.role} <span className="text-ink-2">Loads: {selectedSpec.loaded}.</span>
                   </div>
                   {selectedSpec.summary ? (
-                    <div className="text-[13px] leading-relaxed text-ink-1"><Md content={selectedSpec.summary.markdown} /></div>
+                    <div className="text-[13px] leading-relaxed text-ink-1">
+                      <Md content={selectedSpec.summary.markdown} />
+                    </div>
                   ) : (
                     <div className="text-[12px] text-ink-3 flex items-center gap-2">
-                      <RefreshCw className={`w-3 h-3 ${data.generating ? "animate-spin" : ""}`} strokeWidth={1.5} />
-                      {data.generating ? "writing this file's summary…" : "summary not generated yet — it will appear on the next refresh pass"}
+                      <RefreshCw className={`w-3.5 h-3.5 ${data.generating ? "animate-spin" : ""}`} strokeWidth={1.5} />
+                      {data.generating
+                        ? "writing this file's summary…"
+                        : "summary not generated yet — it will appear on the next refresh pass"}
                     </div>
                   )}
                 </Panel>
@@ -395,18 +437,26 @@ export default function AlgorithmPage() {
                 {isDoctrine && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="label-caps mr-1">Versions</span>
+                    <InfoTip
+                      size="sm"
+                      title="Frozen Doctrine Versions"
+                      text="Every doctrine edit creates an immutable version snapshot. Select the current version to edit."
+                      label="About doctrine versions"
+                      className="mr-1"
+                    />
                     {data.versions.slice(0, 12).map((v) => {
                       const isCurrent = v.version === data.version;
                       const isViewing = doctrineVersion ? v.version === doctrineVersion : isCurrent;
                       return (
                         <button
                           key={v.version}
+                          type="button"
                           onClick={() => setDoctrineVersion(isCurrent ? null : v.version)}
-                          className="mono text-[11px] px-2 py-0.5 rounded-full transition-colors"
+                          className="mono text-[12px] px-2.5 py-0.5 rounded-[10px] transition-colors cursor-pointer"
                           style={dimStyle("neutral", isViewing)}
-                          title={`frozen ${ago(v.mtime)}`}
                         >
-                          v{v.version}{isCurrent ? " ·current" : ""}
+                          v{v.version}
+                          {isCurrent ? " · current" : ""}
                         </button>
                       );
                     })}
@@ -426,13 +476,23 @@ export default function AlgorithmPage() {
                     actions={
                       <div className="flex flex-wrap items-center gap-2">
                         {selectedSpec.kind === "markdown" && !editing && (
-                          <button onClick={() => setRawView(!rawView)} className={pillButton} style={dimStyle("neutral", rawView)}>
+                          <button
+                            type="button"
+                            onClick={() => setRawView(!rawView)}
+                            className={pillButton}
+                            style={dimStyle("neutral", rawView)}
+                          >
                             {rawView ? "rendered" : "raw"}
                           </button>
                         )}
                         {!editing && (!isDoctrine || !doctrineVersion) && (
                           <button
-                            onClick={() => { setDraft(file?.content ?? ""); setEditing(true); setSaveMsg(null); }}
+                            type="button"
+                            onClick={() => {
+                              setDraft(file?.content ?? "");
+                              setEditing(true);
+                              setSaveMsg(null);
+                            }}
                             disabled={!file}
                             className={`${pillButton} disabled:opacity-50`}
                             style={dimStyle("neutral", true)}
@@ -457,7 +517,7 @@ export default function AlgorithmPage() {
                     </div>
                   )}
 
-                  {fileLoading && <div className="text-ink-3 text-sm">Loading…</div>}
+                  {fileLoading && <div className="text-ink-3 text-[13px]">Loading…</div>}
 
                   {!editing && file && (
                     selectedSpec.kind === "code" || rawView ? (
@@ -473,13 +533,24 @@ export default function AlgorithmPage() {
 
                   {editing && (
                     <div className="flex flex-col gap-3">
-                      <textarea className={editorClass} value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
+                      <textarea
+                        className={editorClass}
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        spellCheck={false}
+                      />
                       {isDoctrine ? (
                         <>
                           <div className="flex flex-wrap items-center gap-3">
                             <div className="flex items-center gap-1.5">
                               {(["patch", "feature"] as const).map((b) => (
-                                <button key={b} onClick={() => setDocBump(b)} className={pillButton} style={dimStyle("neutral", docBump === b)}>
+                                <button
+                                  key={b}
+                                  type="button"
+                                  onClick={() => setDocBump(b)}
+                                  className={pillButton}
+                                  style={dimStyle("neutral", docBump === b)}
+                                >
                                   {b} → v{b === "patch" ? nextPatch : nextFeature}
                                 </button>
                               ))}
@@ -488,42 +559,51 @@ export default function AlgorithmPage() {
                               value={docNote}
                               onChange={(e) => setDocNote(e.target.value)}
                               placeholder="Changelog note — what changed and why (required)"
-                              className="flex-1 min-w-[min(280px,100%)] bg-transparent border border-line-2 rounded-[10px] px-3 py-1.5 text-[13px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus:border-[color:var(--accent-blue)]"
+                              className="flex-1 min-w-[min(280px,100%)] bg-transparent border border-line-2 rounded-[10px] px-3 py-1.5 text-[13px] text-ink-1 placeholder:text-ink-3 focus:outline-none focus:border-[color:var(--primary)]"
                             />
                             <button
+                              type="button"
                               onClick={saveDoctrine}
                               disabled={saving || docNote.trim().length < 10}
-                              className="text-[12px] px-3 py-1.5 rounded-full transition-opacity hover:opacity-80 disabled:opacity-40"
+                              className="mono text-[12px] px-3 py-1.5 rounded-[10px] transition-opacity hover:opacity-80 disabled:opacity-40 cursor-pointer"
                               style={dimStyle("neutral", true)}
                             >
                               {saving ? "cutting version…" : "save as new version"}
                             </button>
-                            <button onClick={() => setEditing(false)} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-full text-ink-3 hover:text-ink-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditing(false)}
+                              className="flex items-center gap-1 mono text-[12px] px-2.5 py-1.5 rounded-[10px] text-ink-3 hover:text-ink-1 cursor-pointer"
+                            >
                               <X className="w-3.5 h-3.5" strokeWidth={1.5} /> cancel
                             </button>
                           </div>
-                          <p className="text-[11px] text-ink-3">
-                            Saving runs the real workflow: writes <span className="mono">v&#123;next&#125;.md</span> (H1 bumped, prior versions untouched),
-                            prepends the changelog entry, updates <span className="mono">LATEST</span>, and git-commits all three.
+                          <p className="text-[12px] text-ink-3">
+                            Saving writes a new frozen version file, prepends the changelog, updates LATEST, and commits all three.
                           </p>
                         </>
                       ) : (
                         <div className="flex items-center gap-3 flex-wrap">
                           <button
+                            type="button"
                             onClick={saveInPlace}
                             disabled={saving}
-                            className="text-[12px] px-3 py-1.5 rounded-full transition-opacity hover:opacity-80 disabled:opacity-40"
+                            className="mono text-[12px] px-3 py-1.5 rounded-[10px] transition-opacity hover:opacity-80 disabled:opacity-40 cursor-pointer"
                             style={dimStyle("neutral", true)}
                           >
                             {saving ? "saving…" : "save & commit"}
                           </button>
-                          <button onClick={() => setEditing(false)} className="flex items-center gap-1 text-[12px] px-2.5 py-1.5 rounded-full text-ink-3 hover:text-ink-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditing(false)}
+                            className="flex items-center gap-1 mono text-[12px] px-2.5 py-1.5 rounded-[10px] text-ink-3 hover:text-ink-1 cursor-pointer"
+                          >
                             <X className="w-3.5 h-3.5" strokeWidth={1.5} /> cancel
                           </button>
-                          <span className="text-[11px] text-ink-3">
+                          <span className="text-[12px] text-ink-3">
                             {selectedSpec.kind === "code"
-                              ? "Syntax-checked server-side — a hook that doesn't parse never reaches disk. Conflict-guarded (409 if changed on disk)."
-                              : "Conflict-guarded: if the file changed on disk since load, the save 409s instead of clobbering."}
+                              ? "Syntax-checked server-side and conflict-guarded before saving."
+                              : "Conflict-guarded against concurrent edits on disk."}
                           </span>
                         </div>
                       )}
@@ -546,15 +626,27 @@ export default function AlgorithmPage() {
               actions={
                 <div className="flex flex-wrap items-center gap-2">
                   {data.summary?.stale && (
-                    <Pill title="A chain file changed — the server is regenerating this automatically">refreshing</Pill>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Pill dim="warn">refreshing</Pill>
+                      <InfoTip
+                        size="sm"
+                        title="Auto-regenerating"
+                        text="A chain file changed — the server is regenerating this plain-language overview automatically."
+                        label="About auto-refresh"
+                      />
+                    </span>
                   )}
                   <button
+                    type="button"
                     onClick={regenerate}
                     disabled={regenerating || data.generating}
-                    className={`flex items-center gap-1.5 ${pillButton} disabled:opacity-50`}
+                    className={`inline-flex items-center gap-1.5 ${pillButton} disabled:opacity-50`}
                     style={dimStyle("neutral", true)}
                   >
-                    <RefreshCw className={`w-3 h-3 text-ink-3 ${regenerating || data.generating ? "animate-spin" : ""}`} strokeWidth={1.5} />
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 text-ink-3 ${regenerating || data.generating ? "animate-spin" : ""}`}
+                      strokeWidth={1.5}
+                    />
                     {regenerating || data.generating ? "regenerating…" : "force regenerate"}
                   </button>
                 </div>
@@ -565,73 +657,115 @@ export default function AlgorithmPage() {
             ) : (
               <EmptyState
                 title="Writing the explanation…"
-                hint="The server generates this automatically from the live chain files. If it hasn't appeared in a few minutes, hit force regenerate."
+                hint="The server generates this automatically from the live chain files. If it hasn't appeared in a few minutes, click force regenerate."
               />
             )}
           </Panel>
 
-          <div>
-            <h2 className="label-caps mb-3">The loop — how a message becomes verified work</h2>
-            <div className="flex flex-wrap items-stretch gap-2">
+          <Panel className="flex flex-col gap-4">
+            <PanelHeader
+              title={
+                <span className="inline-flex items-center gap-1.5">
+                  <span>The Execution Loop</span>
+                  <InfoTip
+                    size="sm"
+                    title="Dynamic Execution Loop"
+                    text="Trivial turns skip straight from Judge to Respond with zero ceremony; complex work climbs through all 7 stages."
+                    label="About the execution loop"
+                  />
+                </span>
+              }
+              meta="Click any file chip below to open it in Rules & Files"
+              className="mb-0"
+            />
+            <PipelineDiagram stages={pipelineStages} />
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 pt-2 border-t border-line-1">
               {FLOW.map((step, i) => (
-                <div key={step.name} className="contents">
-                  <div className="flex-1 min-w-[170px] rounded-[10px] border border-line-3 p-3 flex flex-col">
-                    <div className="label-caps text-ink-1"><span className="text-ink-3">{i + 1}</span> · {step.name}</div>
-                    <div className="text-[11px] text-ink-3 mt-1 leading-snug flex-1">{step.desc}</div>
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {step.files.map((fid) => {
-                        const f = data.chain.find((c) => c.id === fid);
-                        return f ? (
-                          <button
-                            key={fid}
-                            onClick={() => selectFile(fid)}
-                            className="mono text-[10px] px-2 py-0.5 rounded-full border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] transition-colors"
-                            title={f.rel}
-                          >
-                            {f.name}
-                          </button>
-                        ) : null;
-                      })}
-                    </div>
+                <div key={step.name} className="rounded-[10px] border border-line-2 p-3.5 flex flex-col">
+                  <div className="label-caps text-ink-1">
+                    <span className="text-ink-3">{i + 1}</span> · {step.name}
                   </div>
-                  {i < FLOW.length - 1 && (
-                    <div className="hidden xl:flex items-center text-ink-3"><ArrowRight className="w-4 h-4" strokeWidth={1.5} /></div>
-                  )}
+                  <div className="text-[13px] text-ink-2 mt-1.5 leading-relaxed flex-1">{step.desc}</div>
+                  <div className="flex flex-wrap gap-1.5 mt-3">
+                    {step.files.map((fid) => {
+                      const f = data.chain.find((c) => c.id === fid);
+                      return f ? (
+                        <button
+                          key={fid}
+                          type="button"
+                          onClick={() => selectFile(fid)}
+                          className="mono text-[12px] px-2 py-0.5 rounded-[10px] border border-line-2 text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] transition-colors cursor-pointer"
+                        >
+                          {f.name}
+                        </button>
+                      ) : null;
+                    })}
+                  </div>
                 </div>
               ))}
             </div>
-            <p className="text-[12px] text-ink-3 mt-2">
-              Trivial turns skip straight from Judge to Respond — no ISA, no ceremony. Dynamic range is the design goal:
-              seconds on almost nothing, or agents + audits + days, discovered from the work and its evidence gates.
-            </p>
-          </div>
+          </Panel>
 
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-            <StatTile label="Claims" value={data.claims.total} sub="what must be true when a run completes" />
-            <StatTile label="Hook" value={data.claims.hook} sub="teeth that block mechanically — no honor system" />
-            <StatTile label="Check" value={data.claims.check} sub="gates the run executes and records" />
-            <StatTile label="Self" value={data.claims.self} sub="honest self-attestation, watched for decay" />
-            <StatTile label="Versions" value={data.versions.length >= 20 ? "20+" : data.versions.length} sub={`current v${data.version} · every edit is a new frozen version`} />
+            <StatTile
+              label="Claims"
+              value={data.claims.total}
+              sub="what must be true when a run completes"
+              tip="Total verification claims defined across the active Algorithm doctrine."
+            />
+            <StatTile
+              label="Hook"
+              value={data.claims.hook}
+              dim="ok"
+              sub="teeth that block mechanically"
+              tip="Claims enforced deterministically by lifecycle hooks without relying on model compliance."
+            />
+            <StatTile
+              label="Check"
+              value={data.claims.check}
+              dim="blue"
+              sub="gates the run executes and records"
+              tip="Claims verified via explicit tool checks recorded during the run."
+            />
+            <StatTile
+              label="Self"
+              value={data.claims.self}
+              sub="honest self-attestation, watched for decay"
+              tip="Claims verified through self-attestation and monitored over time for drift."
+            />
+            <StatTile
+              label="Versions"
+              value={data.versions.length >= 20 ? "20+" : data.versions.length}
+              sub={`current v${data.version} · frozen history`}
+              tip="Number of immutable doctrine snapshots stored in version history."
+            />
           </div>
 
           {evals && evals.length > 0 && (
-            <div>
-              <h2 className="label-caps mb-1">Evals — verification suites (elected, not required)</h2>
-              <p className="text-[12px] text-ink-3 mb-3">
-                pass^k across trials for the behavioural regression class the Algorithm elects. A config-change fires the configured dispositions suite automatically.
-              </p>
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <h2 className="label-caps text-ink-1">Evals — Verification Suites</h2>
+                <InfoTip
+                  size="sm"
+                  title="Verification Suites (pass^k)"
+                  text="pass^k measures consistency across k repeated trials for behavioral regression suites. Config changes trigger disposition checks automatically."
+                  label="About verification suites"
+                />
+              </div>
               <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
                 {evals.map((s) => (
-                  <div key={s.suite} className="rounded-[10px] border border-line-3 p-4">
+                  <Panel key={s.suite} className="p-4">
                     <div className="label-caps mb-2 break-all">{s.suite}</div>
                     <div className="stat-value text-ink-1">
                       {Math.round((s.pass_to_k ?? 0) * 100)}%
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] text-ink-3 mt-1.5">
+                    <div className="flex items-center gap-2 text-[12px] text-ink-3 mt-2">
                       <Marker dim={s.passed ? "ok" : "err"} />
-                      <span>pass^k · {s.passed ? "passing" : "REGRESSED"} · {s.cases?.length ?? 0} cases</span>
+                      <span>
+                        pass^k · {s.passed ? "passing" : "regressed"} · {s.cases?.length ?? 0} cases
+                      </span>
                     </div>
-                  </div>
+                  </Panel>
                 ))}
               </div>
             </div>
@@ -640,7 +774,7 @@ export default function AlgorithmPage() {
       )}
 
       {data?.errors && (
-        <div className="text-[11px] text-ink-3">degraded probes: {Object.keys(data.errors).join(", ")}</div>
+        <div className="text-[12px] text-ink-3">degraded probes: {Object.keys(data.errors).join(", ")}</div>
       )}
     </PageShell>
   );

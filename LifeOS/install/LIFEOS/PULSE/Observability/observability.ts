@@ -36,6 +36,7 @@ import YAML from "yaml"
 import { PULSE_BASE } from "../endpoint"
 import { RUN_ACTIVITY } from "../../TOOLS/ascent"
 import { loadLifeosConfig } from "../../TOOLS/LifeosConfig"
+import { handleUserPagesRequest } from "../lib/user-pages"
 
 // Normalize env path vars that Claude Code injects without shell expansion (LifeOS#1404)
 for (const k of ["LIFEOS_DIR", "LIFEOS_CONFIG_DIR", "PROJECTS_DIR"]) {
@@ -96,6 +97,8 @@ const MIME: Record<string, string> = {
   ".js": "application/javascript",
   ".css": "text/css",
   ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".geojson": "application/geo+json",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -196,7 +199,7 @@ function getDashboardDir(): string {
   return dir
 }
 
-async function serveStaticFile(pathname: string): Promise<Response | null> {
+async function serveStaticFile(pathname: string, method = "GET"): Promise<Response | null> {
   const dashDir = getDashboardDir()
   let filePath = join(dashDir, pathname)
 
@@ -219,6 +222,10 @@ async function serveStaticFile(pathname: string): Promise<Response | null> {
     const headers: Record<string, string> = { "Content-Type": MIME[ext] || "application/octet-stream" }
     // No caching for any Observatory assets — ensures rebuilds are picked up immediately
     headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    if (method.toUpperCase() === "HEAD") {
+      headers["Content-Length"] = String(file.size)
+      return new Response(null, { status: 200, headers })
+    }
     return new Response(file, { headers })
   } catch {
     return null
@@ -1457,11 +1464,11 @@ function handleSecurityHooksDetail(): Response {
       },
       "http://localhost:31337/hooks/agent-guard": {
         description:
-          "Validates agent spawning via Pulse HTTP route. Enforces background execution policies.",
+          "Counts agent spawns via Pulse HTTP route. Never warns, blocks or injects context.",
         behavior:
-          "Receives agent type and configuration. Checks execution policies. Fail-open if Pulse is down.",
+          "Receives the Agent tool call and increments a counter for the health view. Fail-open if Pulse is down.",
         event: "PreToolUse (Agent)",
-        canBlock: true,
+        canBlock: false,
       },
     }
 
@@ -4524,12 +4531,29 @@ function handleOnboardingState(): Response {
 // Request Router
 // ════════════════════════════════════════
 
-export async function handleObservabilityRequest(req: Request): Promise<Response | null> {
+export interface ObservabilityRequestOptions {
+  modules?: Record<string, boolean>
+}
+
+function toHeadResponse(resp: Response): Response {
+  try { resp.body?.cancel() } catch {}
+  return new Response(null, {
+    status: resp.status,
+    statusText: resp.statusText,
+    headers: resp.headers,
+  })
+}
+
+export async function handleObservabilityRequest(
+  req: Request,
+  _pathname?: string,
+  opts?: ObservabilityRequestOptions,
+): Promise<Response | null> {
   if (!config.enabled) return null
 
   const url = new URL(req.url)
-  const pathname = url.pathname
-  const method = req.method
+  const pathname = _pathname ?? url.pathname
+  const method = req.method.toUpperCase()
 
   // ── PUT routes ──
 
@@ -4549,67 +4573,109 @@ export async function handleObservabilityRequest(req: Request): Promise<Response
     return null
   }
 
-  // ── GET routes ──
+  // ── GET / HEAD routes ──
 
-  if (method === "GET") {
+  if (method === "GET" || method === "HEAD") {
+    const isHead = method === "HEAD"
+    const finalize = async (
+      respOrPromise: Response | null | Promise<Response | null>,
+    ): Promise<Response | null> => {
+      const resp = await respOrPromise
+      return resp && isHead ? toHeadResponse(resp) : resp
+    }
+
     // Work sessions
-    if (pathname === "/api/algorithm") return handleAlgorithmApi()
+    if (pathname === "/api/algorithm") return finalize(handleAlgorithmApi())
     // SSE realtime channel (2026-05-24 realtime-phase-tracking)
-    if (pathname === "/api/algorithm/stream") return handleAlgorithmStreamApi(req)
+    if (pathname === "/api/algorithm/stream") {
+      if (isHead) {
+        return new Response(null, {
+          status: SSE_DISABLED ? 503 : 200,
+          headers: {
+            "Content-Type": "text/event-stream",
+            "Cache-Control": "no-cache",
+          },
+        })
+      }
+      return handleAlgorithmStreamApi(req)
+    }
 
     // Novelty
-    if (pathname === "/api/novelty") return handleNoveltyApi()
+    if (pathname === "/api/novelty") return finalize(handleNoveltyApi())
 
     // Subagent events
-    if (pathname === "/api/agents") return handleAgentsApi()
+    if (pathname === "/api/agents") return finalize(handleAgentsApi())
 
     // Merged recent events
-    if (pathname === "/api/events/recent") return handleEventsRecentApi()
+    if (pathname === "/api/events/recent") return finalize(handleEventsRecentApi())
 
-    if (pathname === "/api/capabilities") return handleCapabilitiesApi(url.searchParams)
+    if (pathname === "/api/capabilities") return finalize(handleCapabilitiesApi(url.searchParams))
 
     // Ladder pipeline
-    if (pathname === "/api/ladder") return handleLadderApi()
+    if (pathname === "/api/ladder") return finalize(handleLadderApi())
 
     // Life Dashboard APIs
-    if (pathname === "/api/life/home") return handleLifeHome()
-    if (pathname === "/api/life/health") return handleLifeHealth()
-    if (pathname === "/api/life/finances") return handleLifeFinances()
-    if (pathname === "/api/life/business") return handleLifeBusiness()
-    if (pathname === "/api/life/growth") return handleLifeGrowth()
-    if (pathname === "/api/life/work") return handleLifeWork()
-    if (pathname === "/api/life/goals") return handleLifeGoals()
-    if (pathname === "/api/life/air") return handleLifeAir()
-    if (pathname === "/api/telos/file") return handleTelosFileGet(url.searchParams)
-    if (pathname === "/api/telos/overview") return handleTelosOverview()
+    if (pathname === "/api/life/home") return finalize(handleLifeHome())
+    if (pathname === "/api/life/health") return finalize(handleLifeHealth())
+    if (pathname === "/api/life/finances") return finalize(handleLifeFinances())
+    if (pathname === "/api/life/business") return finalize(handleLifeBusiness())
+    if (pathname === "/api/life/growth") return finalize(handleLifeGrowth())
+    if (pathname === "/api/life/work") return finalize(handleLifeWork())
+    if (pathname === "/api/life/goals") return finalize(handleLifeGoals())
+    if (pathname === "/api/life/air") {
+      if (opts?.modules?.air === false) {
+        return finalize(
+          Response.json(
+            { error: "module_disabled", code: "module_disabled", message: "Module 'air' is disabled", module: "air" },
+            { status: 404 },
+          ),
+        )
+      }
+      return finalize(handleLifeAir())
+    }
+    if (pathname === "/api/telos/file") return finalize(handleTelosFileGet(url.searchParams))
+    if (pathname === "/api/telos/overview") return finalize(handleTelosOverview())
+
+    // User pages: HTML files listed in USER/CONFIG/pages.yaml (lib/user-pages.ts)
+    if (pathname === "/api/pages" || pathname.startsWith("/api/pages/")) {
+      if (opts?.modules?.pages === false) {
+        return finalize(
+          Response.json(
+            { error: "module_disabled", code: "module_disabled", message: "Module 'pages' is disabled", module: "pages" },
+            { status: 404 },
+          ),
+        )
+      }
+      return finalize(handleUserPagesRequest(pathname))
+    }
 
     // Life OS user-index (from Pulse/modules/user-index.ts)
-    if (pathname === "/api/user-index") return handleUserIndexApi(url.searchParams.get("filter"))
-    if (pathname === "/api/observability/life-card") return handleLifeCardApi()
+    if (pathname === "/api/user-index") return finalize(handleUserIndexApi(url.searchParams.get("filter")))
+    if (pathname === "/api/observability/life-card") return finalize(handleLifeCardApi())
 
     // Individual observability sources
-    if (pathname === "/api/observability/voice-events") return handleVoiceEventsApi()
-    if (pathname === "/api/observability/tool-failures") return handleToolFailuresApi()
+    if (pathname === "/api/observability/voice-events") return finalize(handleVoiceEventsApi())
+    if (pathname === "/api/observability/tool-failures") return finalize(handleToolFailuresApi())
 
     // Onboarding state — drives TemplateOnboarding banner on fresh installs
-    if (pathname === "/api/onboarding/state") return handleOnboardingState()
+    if (pathname === "/api/onboarding/state") return finalize(handleOnboardingState())
 
     // Knowledge
-    if (pathname === "/api/knowledge") return handleKnowledgeApi()
-    if (pathname === "/api/memory/graph") return handleMemoryGraphApi()
+    if (pathname === "/api/knowledge") return finalize(handleKnowledgeApi())
+    if (pathname === "/api/memory/graph") return finalize(handleMemoryGraphApi())
     const knoteParams = parseKnowledgeNotePath(pathname)
-    if (knoteParams) return handleGetKnowledgeNote(knoteParams.domain, knoteParams.slug)
+    if (knoteParams) return finalize(handleGetKnowledgeNote(knoteParams.domain, knoteParams.slug))
 
     // Security
-    if (pathname === "/api/security") return handleSecurityApi()
-    if (pathname === "/api/security/hooks-detail") return handleSecurityHooksDetail()
-    if (pathname === "/api/security/attack-surface") return handleAttackSurfaceApi()
+    if (pathname === "/api/security") return finalize(handleSecurityApi())
+    if (pathname === "/api/security/hooks-detail") return finalize(handleSecurityHooksDetail())
+    if (pathname === "/api/security/attack-surface") return finalize(handleAttackSurfaceApi())
 
     // Static files — serve from Next.js out/ directory.
     // Root `/` is the Life dashboard; `/work`, `/telos`, `/health`, `/finances`,
     // `/business`, `/agents`, `/security`, etc. are Next.js pages. No `/dashboard`
     // URL prefix — it used to alias root, which created duplicate URLs.
-    const fallback = await serveStaticFile(pathname)
+    const fallback = await serveStaticFile(pathname, method)
     if (fallback) return fallback
   }
 

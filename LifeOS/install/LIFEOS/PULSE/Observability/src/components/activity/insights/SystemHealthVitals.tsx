@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { localOnlyApiCall } from "@/lib/local-api";
-import { Marker, type Dim } from "@/components/ui/chrome";
+import { InfoTip, Marker, type Dim } from "@/components/ui/chrome";
 
 // ─── System Health Vitals (Widget 18) ───
 // Persistent bar at top of Activity page, visible across all tabs.
@@ -104,14 +104,24 @@ export default function SystemHealthVitals() {
         label="Voice"
         value={`${Math.round(health.voiceHealth.rate)}%`}
         status={health.voiceHealth.status}
+        tip="Recent voice synthesis success rate. Healthy >= 90%, degraded >= 70%."
       />
       <VitalMetric
         label="Hooks"
         value={`${health.hookReliability.failsPerHour}/hr`}
         status={health.hookReliability.status}
+        tip="Average tool or hook failures per hour over the last 24h. Healthy <= 1/hr."
       />
-      <VitalMetric label="Documentation" value={health.docFreshness.label} />
-      <VitalMetric label="Active" value={`${health.activeSessions.count}`} />
+      <VitalMetric
+        label="Documentation"
+        value={health.docFreshness.label}
+        tip="Status of local documentation index freshness."
+      />
+      <VitalMetric
+        label="Active"
+        value={`${health.activeSessions.count}`}
+        tip="Number of active Algorithm sessions currently streaming state."
+      />
     </div>
   );
 }
@@ -121,16 +131,19 @@ function VitalMetric({
   label,
   value,
   status,
+  tip,
 }: {
   label: string;
   value: string;
   status?: Status;
+  tip?: string;
 }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1.5">
       <Marker dim={status ? STATUS_DIM[status] : "neutral"} />
       <span className="label-caps">{label}</span>
-      <span className="mono text-[12px] text-ink-1">{value}</span>
+      <span className="mono text-[12px] text-ink-1 tabular-nums">{value}</span>
+      {tip && <InfoTip size="sm" title={label} text={tip} label={`About ${label}`} />}
     </div>
   );
 }

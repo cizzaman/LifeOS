@@ -5,25 +5,30 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border bg-transparent mono text-[11px] font-normal uppercase tracking-[0.12em] transition-colors focus-visible:outline-none focus-visible:border-[color:var(--accent-blue)] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.5] [&_svg]:text-ink-3",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border mono text-[12px] font-normal uppercase tracking-[0.08em] focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0 [&_svg]:stroke-[1.5]",
   {
     variants: {
       variant: {
+        // Primary is the only filled button in the design system.
         default:
-          "border-line-3 text-ink-1 hover:border-[color:var(--accent-blue)]",
+          "border-[color:var(--primary)] bg-[color:var(--primary)] text-[color:var(--on-primary)] hover:bg-[color:var(--primary-hover)] hover:border-[color:var(--primary-hover)]",
+        primary:
+          "border-[color:var(--primary)] bg-[color:var(--primary)] text-[color:var(--on-primary)] hover:bg-[color:var(--primary-hover)] hover:border-[color:var(--primary-hover)]",
         destructive:
-          "border-line-3 text-ink-1 hover:border-[color:var(--accent-blue)]",
+          "border-[color:var(--err)] bg-transparent text-ink-1 hover:bg-[color:var(--primary-soft)]",
         outline:
-          "border-line-2 text-ink-2 hover:border-[color:var(--accent-blue)] hover:text-ink-1",
+          "border-[color:var(--border)] bg-transparent text-ink-2 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] hover:text-ink-1",
         secondary:
-          "border-line-2 text-ink-2 hover:border-line-3 hover:text-ink-1",
-        ghost: "border-transparent text-ink-2 hover:text-ink-1",
-        link: "border-transparent text-ink-2 underline-offset-4 hover:underline hover:text-ink-1",
+          "border-[color:var(--border)] bg-transparent text-ink-2 hover:border-[color:var(--border-strong)] hover:text-ink-1",
+        ghost:
+          "border-transparent bg-transparent text-ink-2 hover:border-[color:var(--primary)] hover:bg-[color:var(--primary-soft)] hover:text-ink-1",
+        link:
+          "border-transparent bg-transparent text-ink-2 underline-offset-4 hover:underline hover:text-ink-1",
       },
       size: {
         default: "h-9 px-4 py-2",
-        sm: "h-8 px-3 text-[10px]",
-        lg: "h-10 px-8",
+        sm: "h-8 px-3 text-[12px]",
+        lg: "h-10 px-6",
         icon: "h-9 w-9",
       },
     },

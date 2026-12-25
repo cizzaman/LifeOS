@@ -36,8 +36,8 @@ export default function TemplateOnboarding() {
   const cmd = state.interviewCommand || "/interview";
 
   return (
-    <div className="border-b border-line-1">
-      <div className="max-w-[1920px] mx-auto px-4 sm:px-6 py-2.5">
+    <div className="border-b border-line-1 bg-[color:var(--surface)]">
+      <div className="w-[min(100%,1440px)] mx-auto px-4 sm:px-8 py-2.5">
         <div className="flex items-start gap-4">
           <span className="label-caps flex items-center gap-2 shrink-0 pt-0.5">
             <span className="fig-key" style={{ color: "var(--ink-3)" }} aria-hidden />

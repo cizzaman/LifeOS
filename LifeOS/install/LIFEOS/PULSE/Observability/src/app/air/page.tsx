@@ -2,7 +2,37 @@
 
 import { useEffect, useState } from "react";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
-import { PageShell, PageHeader, Panel, PanelHeader, Pill, Marker, type Dim } from "@/components/ui/chrome";
+import {
+  PageShell,
+  PageHeader,
+  Panel,
+  PanelHeader,
+  Pill,
+  Marker,
+  InfoTip,
+  type Dim,
+  type TechDetailSection,
+} from "@/components/ui/chrome";
+
+const AIR_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "US EPA AQI Scale (PM2.5)",
+    body: "0–50 Good · 51–100 Moderate · 101–150 Unhealthy for Sensitive Groups · 151–200 Unhealthy · 201–300 Very Unhealthy · 301+ Hazardous.",
+  },
+  {
+    heading: "CO₂ Ventilation Bands",
+    body: "Under 800 ppm indicates fresh air; 800–1200 ppm is elevated; 1200–2000 ppm feels stuffy and reduces cognitive sharpness; above 2000 ppm signals poor ventilation.",
+  },
+  {
+    heading: "TVOC & NOx Gas Indices",
+    body: "Sensirion gas indices are relative scores centered at a 24-hour baseline (100 for TVOC, 1 for NOx). Sustained readings well above baseline flag airborne organics or combustion byproducts.",
+  },
+  {
+    heading: "Polling & Cache",
+    body: "Updated every 5 minutes by the Pulse AirGradient poller and re-read in the browser every 60 seconds.",
+    mono: "GET /api/life/air\nbun ~/.claude/LIFEOS/PULSE/checks/airgradient-poll.ts",
+  },
+];
 
 interface AirMonitor {
   id: number;
@@ -71,7 +101,7 @@ function Banner({ air }: { air: AirData | null }) {
     <Panel>
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
         <div className="label-caps">Air Quality</div>
-        <div className="mono text-[11px] text-ink-3">cached {fetched}</div>
+        <div className="mono text-[12px] text-ink-3">cached {fetched}</div>
       </div>
       <p
         className="text-ink-1 mt-2"
@@ -89,7 +119,7 @@ function Banner({ air }: { air: AirData | null }) {
         )}
       </p>
       <p className="mt-2 text-sm text-ink-2">
-        Live from AirGradient · updated every 5 min by Pulse poller
+        Updated automatically every 5 minutes from your connected air monitors.
       </p>
     </Panel>
   );
@@ -100,17 +130,20 @@ function Metric({
   value,
   unit,
   status,
+  tip,
 }: {
   label: string;
   value: string | null;
   unit?: string;
   status?: Dim;
+  tip?: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <Marker dim={status} />
         <span className="label-caps">{label}</span>
+        {tip && <InfoTip size="sm" title={label} text={tip} />}
       </div>
       <div className="mono text-[20px] text-ink-1">
         {value ?? "—"}
@@ -144,35 +177,41 @@ function MonitorCard({ m }: { m: AirMonitor }) {
           value={m.pm25 !== null ? m.pm25.toFixed(1) : null}
           unit="µg/m³"
           status={aqiDim(aqi)}
+          tip="Fine inhalable particles (≤ 2.5 µm) in µg/m³. Primary driver of US EPA AQI."
         />
         <Metric
           label="CO₂"
           value={co2 !== null ? String(co2) : null}
           unit={co2Lbl ? `ppm · ${co2Lbl}` : "ppm"}
           status={co2Dim(co2)}
+          tip="Carbon dioxide concentration in ppm. Tracks indoor ventilation quality (< 800 ppm is fresh)."
         />
         <Metric
           label="Temp"
           value={m.temp !== null ? m.temp.toFixed(1) : null}
           unit="°C"
+          tip="Ambient temperature measured at the sensor in degrees Celsius."
         />
         <Metric
           label="Humidity"
           value={m.rh !== null ? String(m.rh) : null}
           unit="%"
+          tip="Relative humidity percentage. Comfortable indoor air is typically 40–60%."
         />
         <Metric
           label="TVOC"
           value={m.tvoc !== null ? String(m.tvoc) : null}
           unit="idx"
+          tip="Total Volatile Organic Compounds index (100 = 24h baseline; higher means more airborne organics)."
         />
         <Metric
           label="NOx"
           value={m.nox !== null ? String(m.nox) : null}
           unit="idx"
+          tip="Nitrogen Oxides index (1 = normal indoor baseline; rises near gas stoves or traffic exhaust)."
         />
       </div>
-      <div className="mt-4 pt-3 flex items-center justify-between gap-2 flex-wrap mono text-[11px] text-ink-3 border-t border-line-1">
+      <div className="mt-4 pt-3 flex items-center justify-between gap-2 flex-wrap mono text-[12px] text-ink-3 border-t border-line-1">
         <span>
           id {m.id}
           {m.type ? ` · ${m.type}` : ""}
@@ -233,6 +272,14 @@ export default function AirPage() {
   if (error) {
     return (
       <PageShell>
+        <PageHeader
+          title="Air"
+          art="air"
+          subtitle="Indoor and outdoor air quality across your home monitors."
+          help="Live particulate matter (PM2.5), CO₂ ventilation, temperature, humidity, TVOC, and NOx readings."
+          techEyebrow="Air Quality & Thresholds"
+          techSections={AIR_TECH_SECTIONS}
+        />
         <Panel>
           <div className="text-ink-1 text-sm flex items-center gap-2">
             <Marker dim="err" /> Air Quality unavailable: {error}
@@ -251,7 +298,14 @@ export default function AirPage() {
 
   return (
     <PageShell>
-      <PageHeader title="Air" subtitle="Indoor and outdoor air quality across your AirGradient monitors." />
+      <PageHeader
+        title="Air"
+        art="air"
+        subtitle="Indoor and outdoor air quality across your home monitors."
+        help="Live particulate matter (PM2.5), CO₂ ventilation, temperature, humidity, TVOC, and NOx readings across your AirGradient sensors."
+        techEyebrow="Air Quality & Thresholds"
+        techSections={AIR_TECH_SECTIONS}
+      />
       <Banner air={air} />
       <Legend />
       {sorted.length === 0 ? (

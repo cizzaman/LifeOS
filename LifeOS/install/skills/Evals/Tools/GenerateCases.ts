@@ -19,8 +19,9 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { parseArgs } from 'node:util';
-import { stringify as toYaml } from 'yaml';
-import { inference } from '../../../LIFEOS/TOOLS/Inference.ts';
+const toYaml = (value: unknown) => Bun.YAML.stringify(value, null, 2);
+// Skills can be symlinked in from ~/.agents/skills, so a relative path misses ~/.claude.
+const { inference }: typeof import('../../../LIFEOS/TOOLS/Inference.ts') = await import(join(process.env.HOME ?? homedir(), '.claude/LIFEOS/TOOLS/Inference.ts'));
 import type { Assertion } from './Assertions.ts';
 
 const DRAFTS_DIR = join(homedir(), '.claude', 'LIFEOS', 'USER', 'CUSTOMIZATIONS', 'SKILLS', 'Evals', 'Suites', '_drafts');

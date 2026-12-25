@@ -6,6 +6,7 @@ import type { TimeRange } from "@/hooks/useChartData";
 import EventRow from "./EventRow";
 import IntensityBar from "./IntensityBar";
 import { ArrowDownWideNarrow, ArrowUpWideNarrow } from "lucide-react";
+import { ColumnTip } from "@/components/ui/chrome";
 
 interface EventTimelineProps {
   events: HookEvent[];
@@ -59,23 +60,46 @@ export default function EventTimeline({
       {/* Column Headers */}
       <div className="label-caps text-ink-3 flex items-center justify-between gap-3 px-4 py-2 border-b border-line-1">
         <div className="flex items-center gap-2.5 flex-1 min-w-0">
-          <span className="w-20">Agent</span>
-          <span className="w-24">Hook</span>
-          <span className="w-20">Tool</span>
-          <span className="flex-1">Details</span>
+          <div className="w-24 shrink-0">
+            <ColumnTip
+              label="Agent"
+              tip="Agent, subagent, or user source that emitted this event."
+            />
+          </div>
+          <div className="w-28 shrink-0">
+            <ColumnTip
+              label="Hook"
+              tip="Lifecycle hook or telemetry event category (e.g. Pre-Tool, Post-Tool, Prompt)."
+            />
+          </div>
+          <div className="w-24 shrink-0">
+            <ColumnTip
+              label="Tool"
+              tip="Tool or operation invoked during this hook event."
+            />
+          </div>
+          <div className="flex-1 min-w-0">
+            <ColumnTip
+              label="Details"
+              tip="Command, file path, prompt preview, or summary. Click any row to inspect raw JSON payload."
+            />
+          </div>
         </div>
-        <div className="w-24 flex items-center justify-end gap-1">
-          <span>Time</span>
+        <div className="w-28 flex items-center justify-end gap-1 shrink-0">
+          <ColumnTip
+            label="Time"
+            tip="Event timestamp (24h). Dates appear automatically for events from previous days."
+            align="right"
+          />
           <button
             type="button"
             onClick={() => setSortOrder((o) => (o === "desc" ? "asc" : "desc"))}
-            title={
+            aria-label={
               sortOrder === "desc"
-                ? "Most recent first — click for oldest first"
-                : "Oldest first — click for most recent first"
+                ? "Sorted most recent first — switch to oldest first"
+                : "Sorted oldest first — switch to most recent first"
             }
-            aria-label="Toggle sort order"
-            className="p-0.5 rounded-[10px] text-ink-3 hover:text-ink-1 transition-colors"
+            className="p-0.5 rounded-[10px] text-ink-3 hover:text-ink-1 transition-colors cursor-pointer"
           >
             {sortOrder === "desc" ? (
               <ArrowDownWideNarrow size={13} strokeWidth={1.5} />

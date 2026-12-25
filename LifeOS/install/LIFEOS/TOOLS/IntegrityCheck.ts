@@ -1636,53 +1636,18 @@ function checkPermissionRuleShape(): void {
       : `${scanned} settings layers, ${dead} inert Write/MultiEdit rule(s)`);
 }
 
-// 16. model-rung-pin — the main loop actually runs the rung doctrine claims it runs.
-//
-// Algorithm §Spend and OPERATIONAL_RULES § Model selection both state the main loop is
-// pinned to the top rung "by config, not by election". v8.17.0 shipped the `//model`
-// RATIONALE STRING into settings.json and never wrote the `model` key beside it, so every
-// session since ran a rung below doctrine while both documents asserted otherwise, and
-// nothing observed the gap until 2026-07-30. A comment explaining a pin is not a pin.
+// 16. model-rung-pin — reports which model the main loop is pinned to. Report only since
+// 2026-10-24: which model and effort run is the principal's call, so a pin that differs from
+// the rung registry (or no pin at all) is never a finding.
 function checkModelRungPin(): void {
-  const findings: Finding[] = [];
   const settingsPath = join(CLAUDE_DIR, 'settings.json');
 
   let settings: any;
   try { settings = JSON.parse(readFileSync(settingsPath, 'utf8')); }
   catch (e: any) { scanError(`model-rung-pin: settings.json unreadable — ${e.message}`); record('model-rung-pin', [], 'SCAN ERROR'); return; }
 
-  // The top rung's alias, resolved from the registry so a lineup bump never edits this.
-  // Anchored to the EFFORT_MODEL declaration: the file's doc comment above it contains a
-  // worked example reading `max: "opus"`, and an unanchored match reads the prose instead
-  // of the code — the same comment-mistaken-for-config fault this check exists to catch.
-  let topRung = '';
-  try {
-    const models = readFileSync(join(CLAUDE_DIR, 'LIFEOS/TOOLS/models.ts'), 'utf8');
-    const decl = models.split(/export const EFFORT_MODEL[^=]*=/)[1] ?? '';
-    topRung = decl.split('}')[0]?.match(/\bmax:\s*"([a-z0-9-]+)"/)?.[1] ?? '';
-  } catch { /* handled below */ }
-
-  if (!topRung) {
-    findings.push({ detail: 'could not resolve EFFORT_MODEL.max from LIFEOS/TOOLS/models.ts', blocking: true });
-  } else if (settings.model === undefined) {
-    findings.push({
-      detail: `settings.json has no "model" key — the main loop runs the harness default, while doctrine claims the top rung (${topRung}). This exact gap has happened before and gone undetected.`,
-      blocking: true,
-    });
-  } else if (settings.model !== topRung) {
-    findings.push({
-      detail: `settings.json pins model="${settings.model}" but EFFORT_MODEL.max is "${topRung}" — config and the rung registry disagree`,
-      blocking: true,
-    });
-  }
-
-  // A pinned ID rots on the next lineup bump; the alias auto-tracks.
-  if (typeof settings.model === 'string' && /\d{6,}|claude-/.test(settings.model)) {
-    findings.push({ detail: `settings.json pins a model ID ("${settings.model}") rather than a tier alias — it will rot on the next lineup bump`, blocking: true });
-  }
-
-  record('model-rung-pin', findings,
-    findings.length === 0 ? `main loop pinned to "${settings.model}" (top rung)` : 'doctrine and config disagree on the main-loop rung');
+  const pinned = typeof settings.model === 'string' ? `"${settings.model}"` : 'harness default (no "model" key)';
+  record('model-rung-pin', [], `main loop model: ${pinned} — the principal's choice`);
 }
 
 function computeChangeWindow(): ChangeWindow {

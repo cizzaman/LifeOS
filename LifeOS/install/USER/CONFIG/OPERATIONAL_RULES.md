@@ -41,11 +41,8 @@ The system prompt's Security Boundaries rule 7 and the Permission Boundaries wor
 *Keep each rule concrete and sourced to the moment you learned it. The most useful entries are the ones that encode a mistake you don't want to repeat.*
 
 ## Model selection
-<!-- Referenced by the system prompt, AlgorithmNudge, ModelRungGuard, and models.ts.
-     Populated stub (public issue #1834, @DRAZY): edit the rungs to taste. -->
+<!-- Referenced by the system prompt and the Algorithm. Your preferences; edit to taste.
+     LifeOS rules and hooks never override what you write here or ask for in a session. -->
 
-- Three rungs. MAX to think, HIGH to execute, MEDIUM when execution is trivial.
-- MAX-class work is judgment, design, architecture, scoping, synthesis, second looks, and meta work on this system.
-- The main loop runs the top rung; `settings.json` pins it. Never ask which rung to use.
-- Execution legs may drop a rung, dispatched with a tier alias; escalate back up when a delegate hits a problem needing deeper reasoning.
-- Safe default if you never edit this: run everything on the session's pinned model.
+- Agents: the principal decides. Every agent type has every tool and can be used for anything he asks, with the model and effort he picks.
+- Without a stated choice: run on the session's model and choose agents per task.

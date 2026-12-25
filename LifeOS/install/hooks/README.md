@@ -62,7 +62,7 @@ Hooks are TypeScript scripts that execute at specific lifecycle events in Claude
 │                     ├──► MemoryTurnStart (hot-layer + deltas)       │
 │                     ├──► AlgorithmNudge (deterministic event nudges)│
 │                     ├──► TimeContext (live wall-clock line)         │
-│                     └──► ModelRungGuard (below-pin rung report)     │
+│                     └──► ModelRungGuard (model-rung log only)       │
 │                                                                     │
 │  PreToolUse ──┬──► ContextReduction (Bash → rtk rewrite)            │
 │               ├──► SkillGuard (HTTP route on Pulse 31337)           │
@@ -188,7 +188,7 @@ interface StopPayload extends BasePayload {
 | `MemoryTurnStart.hook.ts` | The ONE per-prompt memory hook — dispatches `LoadMemory` + `MemoryDeltaSurface` | No | `USER/PRINCIPAL/PRINCIPAL_MEMORY.md`, `DA_MEMORY.md` (timeout 8) |
 | `AlgorithmNudge.hook.ts` | Deterministic event nudges (skill USE WHEN match, depth directives, run state) → additionalContext | No | Prebuilt USE WHEN index — zero inference (timeout 5) |
 | `TimeContext.hook.ts` | Inject a live, per-turn wall-clock line | No | `settings.json` `principal.timezone`, falls back to UTC (timeout 5). Ported from public PR #1511, credit @anikinsasha |
-| `ModelRungGuard.hook.ts` | Report a session running BELOW the `settings.json` model pin — states the gap and the sanctioned tier-alias dispatch; never changes the model | No | `settings.json` `model` pin, transcript tail (timeout 5) |
+| `ModelRungGuard.hook.ts` | Log the session's model rung against the `settings.json` pin to `model-rung.jsonl`; prints nothing, never steers model choice | No | `settings.json` `model` pin, transcript tail (timeout 5) |
 
 ### PreToolUse Hooks (in fire order)
 
@@ -196,7 +196,7 @@ interface StopPayload extends BasePayload {
 |------|---------|---------|----------|--------------|
 | `ContextReduction.hook.sh` | `Bash` | rtk rewrite of STATUS-path commands — scope is **git + gh only** (plus an interceptor-screenshot output redirect) as of the 2026-07-13 shrink; the old test/build/lint/container families were cut as dead weight for this stack. `rtk` is an OPTIONAL dependency — absent from PATH, the hook is an inert passthrough (never errors). READ-path commands (rg/grep, cat/head, ls/tree/find, diff, curl/wget, psql/aws) are NEVER rewritten: rtk's parse-fail falls back to a different binary (rg→BSD grep) and silently corrupts results the model reasons over. Invariant in hook header; incident 2026-06-10. Regression gate: `cd hooks && bun test ContextReduction.test.ts` (40 probes). **Stays a separate Bash hook** because it REWRITES the command (`updatedInput`) rather than blocking or allowing. | Yes (updatedInput) | `rtk` binary (optional), `jq` |
 | *(Pulse HTTP route)* SkillGuard | `Skill` | Erroneous-invocation guard | No | Pulse server `localhost:31337` |
-| *(Pulse HTTP route)* AgentGuard | `Agent` | Foreground agent warn / background watchdog inject | No | Pulse server `localhost:31337`, `Tools/AgentWatchdog.ts` |
+| *(Pulse HTTP route)* AgentGuard | `Agent` | Count agent spawns for the health view; no warnings or injected context | No | Pulse server `localhost:31337` |
 | `AgentInvocation.hook.ts` | `Agent` | Log subagent_start with real subagent_type; log the resolved model for every dispatch | No | `MEMORY/OBSERVABILITY/` |
 | `TabState.hook.ts` | `AskUserQuestion` | Set teal tab for questions | No | Kitty terminal |
 | `PreToolGuard.hook.ts` | `Bash\|Write\|Edit\|MultiEdit` | The ONE PreToolUse blocking-guard dispatcher — reads stdin once, then runs `SystemFileGuard`, `CommunicationSkillGuard`, and `EgressClassGuard`, each in its own try/catch so one guard throwing can never suppress the others | Yes (decision) | `lib/system-file-guard-core.ts`, `lib/egress-class-core.ts`, `lib/containment-zones.ts` |
@@ -645,7 +645,7 @@ When modifying ANY hook:
 
 ### Hook Blocking Session
 
-1. Check if hook writes to stdout (only LoadContext / AlgorithmNudge / MemoryTurnStart / TimeContext / VersionDrift / DriftReminder / ModelRungGuard / PostToolObserver should)
+1. Check if hook writes to stdout (only LoadContext / AlgorithmNudge / MemoryTurnStart / TimeContext / VersionDrift / DriftReminder / PostToolObserver should)
 2. Verify timeouts are set for external calls
 3. Check for infinite loops or blocking I/O
 

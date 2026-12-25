@@ -61,7 +61,7 @@ The strongest form is physical: each tenant gets its own database and object sto
 
 **Default posture: nothing local is exposed to the internet, and almost nothing binds a network port at all.**
 
-- The **dashboard** binds to loopback only, with an anti-DNS-rebinding Host-header guard that rejects any non-loopback host. Wider (LAN) exposure is strictly opt-in via an environment flag and off by default.
+- The **dashboard** binds to loopback only, with an anti-DNS-rebinding Host-header guard that rejects any non-loopback host. It also refuses writes and API calls that another web page makes the browser send. Wider (LAN) exposure is strictly opt-in via an environment flag and off by default.
 - **Background jobs** run on timers, file-watches, or keep-alive — none open a listening socket. Pollers that talk to external APIs are *outbound* connections, not listeners.
 - **Messaging bridges**, when enabled at all, gate on a **sender allowlist** and sanitize inbound text for injection before it reaches the model. They are off by default.
 - Any local listener that must exist for a device-integration reason (for example, receiving syslog from a network appliance) is documented as an exception and scoped to the local network.

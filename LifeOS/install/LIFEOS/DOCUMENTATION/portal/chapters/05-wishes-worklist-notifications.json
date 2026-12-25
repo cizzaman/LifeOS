@@ -1,0 +1,93 @@
+{
+  "id": "05-wishes-worklist-notifications",
+  "number": "05",
+  "partId": "arbeidsflater-ai",
+  "title": "Endringsønsker, arbeidsliste og varsler",
+  "summary": "Hvordan krypterte endringsønsker, sikre vedlegg, føderert arbeidsliste, in-app varselbjelle og stilletidskø med at-most-once e-post fungerer sammen.",
+  "sources": [
+    "LifeOS/install/LIFEOS/PULSE/lib/wishes-db.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/attachment-validator.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/wish-places.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/wishes.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/worklist.ts",
+    "LifeOS/install/LIFEOS/PULSE/modules/notifications.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/quiet-hours.ts",
+    "LifeOS/install/LIFEOS/PULSE/lib/mailer.ts"
+  ],
+  "pages": [
+    "/wishes",
+    "/wishes/access",
+    "/worklist"
+  ],
+  "sections": [
+    {
+      "id": "encrypted-wishes",
+      "heading": "Krypterte endringsønsker og sikre vedlegg",
+      "body": "Endringsønsker lagres i `wishes.sqlite` med alle brukertekster, filnavn og binære vedlegg kryptert via AES-256-GCM. Vedlegg valideres på magiske bytes og faktisk filinnhold i `attachment-validator.ts` (avviser HTML, SVG, kjørbare filer og eldre kontorformater), sjekkes mot duplikater med SHA-256 og serveres med `nosniff` og `private, no-store`."
+    },
+    {
+      "id": "agent-and-worklist",
+      "heading": "Kodeagentbrief og føderert arbeidsliste",
+      "body": "Ved eksport til kodeagent eller MCP siteres brukertekster alltid som ubetrodde datablokker (`wish-agent-brief.ts`) for å hindre prompt-injeksjon. Arbeidslisten i `/worklist` samler lokale oppgaver og konfigurerte HTTPS- eller Tailscale-kilder med korte tidsgrenser, 1 MB tak, ingen omdirigeringer og femminutters ferdig-synkronisering."
+    },
+    {
+      "id": "bell-quiet-mailer",
+      "heading": "Varselbjelle, stilletid og at-most-once e-post",
+      "body": "In-app varsler bruker faste, ikke-sensitive maler uten kryptert brukertekst og ryddes automatisk etter 90 dager. E-post som oppstår i stilletid (`21:00` til `06:00`) legges kryptert i `held_mails` via `quiet-hours.ts`, og `mailer.ts` bruker atomisk `held` til `sending`-overgang med `MailOutcomeUnknown` slik at usikre utfall aldri utløser dobbel utsending."
+    }
+  ],
+  "rules": [
+    {
+      "id": "wishes-magic-bytes",
+      "title": "Valider vedlegg på faktisk innhold",
+      "detail": "Filendelse og MIME-header fra klienten er aldri tilstrekkelig; hver fil kontrolleres mot magiske bytes, størrelsesgrenser og kvoter."
+    },
+    {
+      "id": "wishes-no-plaintext-audit",
+      "title": "Revisjonslogg uten brukertekst",
+      "detail": "Tabellen `wish_events` og varseltitler skal bare lagre hendelsestype, aktør og statusoverganger, aldri brukertekst eller filnavn."
+    },
+    {
+      "id": "mail-at-most-once",
+      "title": "Aldri automatisk resending ved usikkert utfall",
+      "detail": "Når en ekstern e-posttransport feiler uten klart svar, markeres leveransen som `MailOutcomeUnknown` i stedet for å sendes på nytt."
+    }
+  ],
+  "code": [
+    {
+      "label": "Kryptert ønskedatabase",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/wishes-db.ts",
+      "note": "WAL-database med `BEGIN IMMEDIATE`, krypterte tekster og separert vedleggstabell."
+    },
+    {
+      "label": "Vedleggsvalidator",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/attachment-validator.ts",
+      "note": "Magisk-byte kontroll, SHA-256 duplikatsperre og kvotehåndheving."
+    },
+    {
+      "label": "Stilletidskø",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/quiet-hours.ts",
+      "note": "Konfigurerbar stilletid og kryptert kø for utsatte utsendelser."
+    },
+    {
+      "label": "At-most-once e-posttjeneste",
+      "path": "LifeOS/install/LIFEOS/PULSE/lib/mailer.ts",
+      "note": "Utbyttbar `MailTransport` med lokal testmodus, `MailOutcomeUnknown` og 15-minutters gjenoppretting."
+    }
+  ],
+  "docs": [
+    "Notifications__NotificationSystem",
+    "Work__WorkSystem"
+  ],
+  "terms": [
+    "change-wishes",
+    "worklist",
+    "quiet-hours-queue",
+    "at-most-once-mail"
+  ],
+  "figure": {
+    "kind": "track",
+    "id": "wish-lifecycle-track",
+    "caption": "Livssyklusspor for et endringsønske fra registrering og vedleggskontroll til godkjenning, kjøring og ferdigstillelse."
+  }
+}

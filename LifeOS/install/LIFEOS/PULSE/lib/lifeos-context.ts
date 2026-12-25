@@ -8,12 +8,23 @@
  * remote channel import it from here.
  */
 
-import { join } from "path"
+import { join, resolve, sep } from "path"
+import { existsSync, realpathSync } from "fs"
 import { readFile } from "fs/promises"
 import { loadLifeosConfig } from "../../TOOLS/LifeosConfig"
 import { read as readMemory, type ReadResult as MemoryReadResult } from "../../TOOLS/MemoryWriter"
 import { getRelevantContext } from "../../TOOLS/MemoryRetriever"
 import { homedir } from "node:os";
+import {
+  findManifestEntry,
+  isKnownRoutePath,
+  normalizeRoutePath,
+  sectionForPath,
+  searchAreaForPath,
+  type SearchArea,
+} from "./nav-manifest";
+import { wrapUntrusted } from "./sanitize";
+import { pendingProposals } from "./memory-proposals";
 
 const HOME = process.env.HOME ?? process.env.USERPROFILE ?? homedir()
 const LIFEOS_DIR = join(HOME, ".claude", "LIFEOS")
@@ -221,4 +232,258 @@ export async function buildLifeosContextBlock(query?: string): Promise<string> {
     cachedContext = { text: block, builtAt: Date.now(), mtimes }
   }
   return block
+}
+
+// ── Per-turn Ask Panel Context Capture & Injection Isolation (F-080) ─────────
+
+export interface TurnContextInput {
+  path?: string | null;
+  tab?: string | null;
+  selectedRow?: Record<string, unknown> | string | null;
+  freshness?: Record<string, unknown> | null;
+  enabledModules?: Record<string, boolean> | null;
+  /** Optional root override for tests (defaults to ~/.claude/LIFEOS). */
+  lifeosDir?: string;
+  /** Optional pending-proposals path override for tests. */
+  proposalsPath?: string;
+}
+
+export interface TurnContextResult {
+  validPath: boolean;
+  normalizedPath: string;
+  rejectedPath: string | null;
+  routeLabel: string | null;
+  section: string | null;
+  searchArea: SearchArea;
+  tab: string | null;
+  areaSummary: string;
+  memorySummary: string;
+  pendingProposalsCount: number;
+  untrustedSelectedRowBlock: string | null;
+  untrustedAreaSnippetBlock: string | null;
+  contextMarkdown: string;
+  warnings: string[];
+}
+
+const SENSITIVE_FIELD_RE =
+  /token|secret|password|passwd|api_?key|cookie|authorization|credential|private_?key/i;
+const FORBIDDEN_PATH_SEGMENT_RE =
+  /(?:^|\/)(?:\.env(?:\.|$)|credentials|secrets|cache|\.git|\.ssh|\.gnupg)(?:\/|$)/i;
+const FORBIDDEN_EXT_RE = /\.(?:env|token|key|pem|p12|pfx|secret|credentials|sqlite|db)$/i;
+const EXTERNAL_OR_BAD_PATH_RE = /(?:^[a-zA-Z][a-zA-Z0-9+.-]*:|\/\/|\\|\.\.|[\x00-\x1f\x7f])/;
+const MAX_SELECTED_ROW_CHARS = 4_000;
+const MAX_AREA_SNIPPET_CHARS = 2_000;
+
+function stripSensitiveKeysDeep(value: unknown, depth = 0): unknown {
+  if (depth > 6 || value === null || value === undefined) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 50).map((item) => stripSensitiveKeysDeep(item, depth + 1));
+  }
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (SENSITIVE_FIELD_RE.test(k)) {
+        out[k] = "[REDACTED]";
+      } else {
+        out[k] = stripSensitiveKeysDeep(v, depth + 1);
+      }
+    }
+    return out;
+  }
+  return String(value);
+}
+
+function sanitizeTabName(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== "string") return null;
+  const cleaned = raw.replace(/[^a-zA-Z0-9æøåÆØÅ _-]/g, "").trim().slice(0, 80);
+  return cleaned || null;
+}
+
+async function readSafeAreaSnippet(
+  lifeosRoot: string,
+  relPath: string,
+): Promise<string | null> {
+  if (FORBIDDEN_PATH_SEGMENT_RE.test(relPath) || FORBIDDEN_EXT_RE.test(relPath)) {
+    return null;
+  }
+  const absCandidate = resolve(lifeosRoot, relPath);
+  if (!existsSync(absCandidate)) return null;
+  try {
+    const realRoot = realpathSync(lifeosRoot);
+    const realFile = realpathSync(absCandidate);
+    if (realFile !== realRoot && !realFile.startsWith(realRoot + sep)) {
+      return null;
+    }
+    const raw = await readFile(realFile, "utf8");
+    const scrubbed = raw
+      .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
+      .replace(/((?:api_?key|token|secret|password)\s*[:=]\s*)\S+/gi, "$1[REDACTED]")
+      .trim();
+    if (!scrubbed) return null;
+    return scrubbed.slice(0, MAX_AREA_SNIPPET_CHARS);
+  } catch {
+    return null;
+  }
+}
+
+const AREA_PREVIEW_FILES: Partial<Record<SearchArea, string>> = {
+  telos: "USER/TELOS/PRINCIPAL_TELOS.md",
+  projects: "USER/PROJECTS.md",
+  work: "USER/PROJECTS.md",
+  memory: "USER/PRINCIPAL/PRINCIPAL_MEMORY.md",
+};
+
+/**
+ * Capture sanitized, injection-isolated turn context for the Ask panel (F-080).
+ *
+ * Validates `path` against `nav-manifest.ts` (rejecting unknown, external, or
+ * disabled-module paths) and wraps any selected-row or disk-file text with
+ * `wrapUntrusted()` so data from tables or files can never mix with system
+ * instructions.
+ */
+export async function buildTurnContext(input: TurnContextInput): Promise<TurnContextResult> {
+  const warnings: string[] = [];
+  const rawPath = typeof input.path === "string" ? input.path.trim() : "";
+  let validPath = true;
+  let normalizedPath = "/";
+  let rejectedPath: string | null = null;
+
+  if (rawPath.length > 0) {
+    if (!rawPath.startsWith("/") || EXTERNAL_OR_BAD_PATH_RE.test(rawPath)) {
+      validPath = false;
+      rejectedPath = rawPath;
+      warnings.push("Ugyldig eller ekstern sti avvist av nav-manifest.");
+    } else {
+      const clean = normalizeRoutePath(rawPath);
+      if (!isKnownRoutePath(clean)) {
+        validPath = false;
+        rejectedPath = rawPath;
+        warnings.push(`Ukjent rute '${clean}' avvist av nav-manifest.`);
+      } else {
+        const entry = findManifestEntry(clean);
+        if (
+          entry?.module &&
+          input.enabledModules &&
+          input.enabledModules[entry.module] === false
+        ) {
+          validPath = false;
+          rejectedPath = rawPath;
+          warnings.push(`Ruten '${clean}' tilhører en deaktivert modul (${entry.module}).`);
+        } else {
+          normalizedPath = clean;
+        }
+      }
+    }
+  }
+
+  const entry = findManifestEntry(normalizedPath);
+  const routeLabel = entry?.label ?? "Home";
+  const section = sectionForPath(normalizedPath);
+  const searchArea = searchAreaForPath(normalizedPath);
+  const tab = sanitizeTabName(input.tab);
+
+  const lifeosRoot = input.lifeosDir ?? LIFEOS_DIR;
+
+  // Read-only memory and proposal counts (never leaks secrets)
+  let memoryEntriesTotal = 0;
+  for (const src of MEMORY_SOURCES) {
+    try {
+      const mem = readMemory(join(lifeosRoot, src.rel));
+      if (!("code" in mem)) {
+        memoryEntriesTotal += mem.count;
+      }
+    } catch {
+      /* ignore missing memory files in test or fresh environments */
+    }
+  }
+
+  let pendingProposalsCount = 0;
+  try {
+    pendingProposalsCount = pendingProposals(input.proposalsPath).length;
+  } catch {
+    pendingProposalsCount = 0;
+  }
+
+  const memorySummary =
+    `Aktive minneoppføringer: ${memoryEntriesTotal}. Åpne minneforslag: ${pendingProposalsCount}.`;
+
+  // Read-only area snippet wrapped as untrusted content
+  let untrustedAreaSnippetBlock: string | null = null;
+  const previewRel = AREA_PREVIEW_FILES[searchArea];
+  if (validPath && previewRel) {
+    const snippet = await readSafeAreaSnippet(lifeosRoot, previewRel);
+    if (snippet) {
+      untrustedAreaSnippetBlock = wrapUntrusted(snippet, "lifeos-area-file", normalizedPath);
+    }
+  }
+
+  // Wrap selected row data strictly inside untrusted boundary tags
+  let untrustedSelectedRowBlock: string | null = null;
+  if (input.selectedRow !== null && input.selectedRow !== undefined) {
+    const serialized =
+      typeof input.selectedRow === "string"
+        ? input.selectedRow
+        : JSON.stringify(stripSensitiveKeysDeep(input.selectedRow), null, 2);
+    const trimmed = serialized.trim().slice(0, MAX_SELECTED_ROW_CHARS);
+    if (trimmed) {
+      untrustedSelectedRowBlock = wrapUntrusted(trimmed, "selected-row", normalizedPath);
+    }
+  }
+
+  // Compact freshness line (only safe scalar values)
+  let freshnessLine = "";
+  if (input.freshness && typeof input.freshness === "object") {
+    const f = input.freshness as Record<string, unknown>;
+    const pct = typeof f.overall_pct === "number" ? `${Math.round(f.overall_pct)}%` : null;
+    const grade = typeof f.overall_grade === "string" ? f.overall_grade.slice(0, 12) : null;
+    const updatedAt = typeof f.updatedAt === "string" ? f.updatedAt.slice(0, 40) : null;
+    const parts = [
+      pct ? `ferskhet ${pct}` : null,
+      grade ? `grad ${grade}` : null,
+      updatedAt ? `oppdatert ${updatedAt}` : null,
+    ].filter(Boolean);
+    if (parts.length > 0) {
+      freshnessLine = `Datagrunnlag: ${parts.join(", ")}.`;
+    }
+  }
+
+  const areaSummary = [
+    `Aktiv side: ${routeLabel} (${normalizedPath}), seksjon: ${section}, søkeområde: ${searchArea}.`,
+    tab ? `Aktiv fane: ${tab}.` : null,
+    freshnessLine || null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const markdownParts = [
+    "## Aktiv visningskontekst",
+    areaSummary,
+    memorySummary,
+  ];
+  if (untrustedSelectedRowBlock) {
+    markdownParts.push("", "### Markert rad (ubetrodd data)", untrustedSelectedRowBlock);
+  }
+  if (untrustedAreaSnippetBlock) {
+    markdownParts.push("", "### Utdrag fra aktivt område (ubetrodd data)", untrustedAreaSnippetBlock);
+  }
+
+  return {
+    validPath,
+    normalizedPath,
+    rejectedPath,
+    routeLabel,
+    section,
+    searchArea,
+    tab,
+    areaSummary,
+    memorySummary,
+    pendingProposalsCount,
+    untrustedSelectedRowBlock,
+    untrustedAreaSnippetBlock,
+    contextMarkdown: markdownParts.join("\n"),
+    warnings,
+  };
 }

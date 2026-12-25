@@ -1,0 +1,72 @@
+/* Skallet i den nye visningen. Alt her gjelder html[data-visning="ny"], så den gamle visningen er som før.
+   Utseendet kommer fra settet i public/studio. Her står bare hvor delene ligger. */
+
+.studio-vert { display: contents; }
+header.studio.shell-topp { min-height: 0; border-bottom: 1px solid var(--linje); }
+.gammel-forside { display: contents; }
+html[data-visning="ny"] .gammel-forside { display: none; }
+@media (max-width: 640px) {
+  .shell-topp kbd { display: none; }
+  .shell-topp .st-topp { column-gap: 12px; padding-inline: 16px 8px; }
+  .shell-topp .st-hoyre { flex-wrap: nowrap; gap: 0; }
+  .shell-topp .st-hoyre > .st-knapp { gap: 4px; padding-inline: 5px; font-size: 13px; }
+}
+
+html[data-visning="ny"] .shell-root { grid-template-columns: minmax(0, 1fr); }
+html[data-visning="ny"] .shell-mobile-bar { display: none; }
+html[data-visning="ny"] .shell-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 70;
+  width: min(300px, 86vw);
+  transform: translateX(-104%);
+  border-right: 1px solid var(--border-strong);
+}
+html[data-visning="ny"] .shell-sidebar.is-drawer-open { transform: none; box-shadow: none; }
+html[data-visning="ny"] .shell-drawer-backdrop.is-open { display: block; position: fixed; inset: 0; z-index: 65; background: var(--scrim); }
+html[data-visning="ny"] .shell-content-col { min-height: calc(100dvh - 58px); }
+:root[data-str="stor"][data-visning="ny"] .shell-main:not(:has(> .shell-forside)) { zoom: 1.15; }
+
+/* Forsiden fyller bredden, så bunnen i utseendet ligger bak hele siden. Ferskheten står i setningen. */
+html[data-visning="ny"] .shell-main:has(> .shell-forside) { width: 100%; padding: 0; }
+html[data-visning="ny"] .shell-main:has(> .shell-forside) > .shell-status-strip { display: none; }
+html .shell-main > .shell-forside.studio.studio { min-height: calc(100dvh - 58px); border-top: 0; }
+
+/* Reglene for h1 i globals.css gjelder Outfit. Settet har sine egne skrifter, og de skal stå uten sperring. */
+.shell-forside .st-setning { letter-spacing: normal; }
+.shell-forside .st-boks { align-self: start; }
+.shell-forside .st-boks > header > button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-decoration: underline; text-decoration-color: var(--kant); text-underline-offset: 3px; }
+.shell-forside .st-boks > header > button:hover { color: var(--sterk); }
+.shell-forside .is-key-row { background: none !important; outline: 0; }
+.shell-forside .is-key-row > .st-rad { background: var(--hover); }
+
+/* Det som ligger bak en rad: teksten, valgene, grunnlaget og knappene. */
+.forside-sak { display: grid; gap: 10px; }
+.forside-sak dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; font-size: 14px; }
+.forside-sak dt { color: var(--dempet); }
+.forside-sak dd { overflow-wrap: anywhere; }
+.forside-valg { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.forside-valg label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 5px 0; cursor: pointer; }
+.forside-valg input { accent-color: var(--aksent); }
+
+/* Svaret på skrivelinjen står inntil den, også når linjen er nederst. */
+.st-side > .forside-svar { order: 3; }
+:root[data-plass="nede"] .st-side > .forside-svar { order: 8; }
+.st-side .forside-svar > p { padding: 0 14px 10px; white-space: pre-line; }
+.st-side .forside-svar .st-rad > small:last-child { text-align: start; }
+
+/* Kvitteringen står øverst, ved det han nettopp svarte på. */
+.st-side > .forside-kvittering { order: 0; padding: 8px 14px; border: 1px solid var(--ferdig); border-radius: var(--r-kort); font-size: 14px; }
+/* Fanene ruller sidelengs, og da klippes en ramme utenfor knappen. */
+.shell-forside .st-faner > :focus-visible { outline-offset: -2px; }
+.forside-svar > .st-knapper { padding: 4px 10px 10px; }
+
+.forside-maaler { padding: 0 14px 10px; }
+.forside-sider { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 28px; padding: 14px; }
+.forside-sider h3 { margin-bottom: 4px; font: 500 13px/1.4 var(--f-grunn); color: var(--dempet); }
+.forside-sider a { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 4px 0; text-decoration: none; }
+.forside-sider a:hover { color: var(--sterk); text-decoration: underline; }
+@media (pointer: coarse) {
+  .shell-forside kbd { display: none; }
+  .forside-sider a, .shell-forside .st-boks > header > button { min-height: 44px; align-items: center; }
+}

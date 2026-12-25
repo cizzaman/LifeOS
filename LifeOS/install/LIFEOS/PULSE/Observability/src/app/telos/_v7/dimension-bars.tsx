@@ -1,6 +1,7 @@
 "use client";
 
 import type { Dimension } from "./data";
+import { InfoTip } from "@/components/ui/chrome";
 
 // Universal dimension visualization — replaces the ring grid.
 //
@@ -16,6 +17,8 @@ import type { Dimension } from "./data";
 
 interface DimensionBarsProps {
   dimensions: readonly Dimension[];
+  horizon?: string;
+  note?: string;
   onDimClick?: (id: string) => void;
 }
 
@@ -77,7 +80,7 @@ function DimensionBarRow({ d, onClick }: DimensionBarRowProps) {
   );
 }
 
-export function DimensionBars({ dimensions, onDimClick }: DimensionBarsProps) {
+export function DimensionBars({ dimensions, horizon, note, onDimClick }: DimensionBarsProps) {
   if (dimensions.length === 0) {
     return (
       <div className="dim-bars-empty">
@@ -94,7 +97,16 @@ export function DimensionBars({ dimensions, onDimClick }: DimensionBarsProps) {
   return (
     <div className="dim-bars">
       <div className="dim-bars-header">
-        <span className="dim-bars-title">Life Dimensions</span>
+        <div className="dim-bars-title-group">
+          <span className="dim-bars-title">Life Dimensions</span>
+          <InfoTip
+            size="sm"
+            title="Life Dimensions"
+            label="About Life Dimensions"
+            text="Each 2px track shows your current score against the vertical ideal target tick, plus monthly velocity (↗ climbing, · steady, ↘ drifting). Click any row to edit."
+          />
+          {horizon && <span className="dim-bars-horizon">{horizon}</span>}
+        </div>
         <span className="dim-bars-aggregate">
           <span className="mono">{Math.round(avg)}</span>
           <span className="dim-bars-sep">of</span>
@@ -103,6 +115,7 @@ export function DimensionBars({ dimensions, onDimClick }: DimensionBarsProps) {
           <span className="mono dim-bars-gap">{compositeGap > 0 ? `${Math.round(compositeGap)} to go` : "at ideal"}</span>
         </span>
       </div>
+      {note && <p className="dim-bars-note">{note}</p>}
       <div className="dim-bars-list">
         {dimensions.map((d) => (
           <DimensionBarRow key={d.id} d={d} onClick={onDimClick ? () => onDimClick(d.id) : undefined} />

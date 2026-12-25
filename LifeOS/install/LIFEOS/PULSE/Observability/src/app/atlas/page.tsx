@@ -11,7 +11,10 @@ import {
   TabBar,
   Pill,
   EmptyState,
+  ColumnTip,
+  InfoTip,
   type TabSpec,
+  type TechDetailSection,
 } from "@/components/ui/chrome";
 import { AtlasGraph, atlasKindColor, type GNode, type GEdge } from "./AtlasGraph";
 
@@ -56,11 +59,26 @@ const TABS: TabSpec<Tab>[] = [
   { id: "gaps", label: "Gaps" },
 ];
 
-const TOGGLE = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border mono text-[10px] uppercase tracking-[0.1em] cursor-pointer transition-colors";
+const TOGGLE = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border mono text-[12px] uppercase tracking-[0.08em] cursor-pointer transition-colors";
 const toggleClass = (on: boolean) =>
-  `${TOGGLE} ${on ? "border-[color:var(--accent-blue)] bg-[color:var(--primary-soft)] text-ink-1" : "border-line-2 text-ink-3 hover:text-ink-1 hover:border-[color:var(--accent-blue)]"}`;
+  `${TOGGLE} ${on ? "border-[color:var(--primary)] bg-[color:var(--primary-soft)] text-ink-1" : "border-line-2 text-ink-3 hover:text-ink-1 hover:border-[color:var(--primary)]"}`;
 
 const GRAPH_KINDS = ["project", "worker", "domain", "target", "system", "repo", "service", "dns_record"];
+
+const ATLAS_TECH_SECTIONS: TechDetailSection[] = [
+  {
+    heading: "Current-state snapshot",
+    body: "Atlas collects live observations from cloud and local collectors into a unified directed graph served by /api/atlas. No single collector is treated as sole truth.",
+  },
+  {
+    heading: "AI insights & topology metrics",
+    body: "Deterministic wiring metrics (served workers, unwired workers, data stores, blast-radius zones) pair with an inference narrative regenerated on change via /api/atlas/insights.",
+  },
+  {
+    heading: "Auth-boundary & staleness checks",
+    body: "Flags domains that receive hourly hygiene checks without an explicit curated auth-boundary target, plus previously observed assets no longer reported by any collector.",
+  },
+];
 
 // Minimal, dependency-free markdown → elements for the ## sections the narrative uses.
 function Narrative({ md }: { md: string }) {
@@ -139,7 +157,15 @@ export default function AtlasPage() {
   if (!data.available) {
     return (
       <PageShell>
-        <PageHeader title="Atlas" subtitle="Graph-based current-state asset management" />
+        <PageHeader
+          art="atlas"
+          title="Atlas"
+          subtitle="Live map of projects, workers, domains, and infrastructure."
+          help="Discovers and links your deployed assets into a single topology graph, flagging coverage gaps and stale resources."
+          techTitle="Atlas — Asset Graph & Collectors"
+          techEyebrow="Asset Management"
+          techSections={ATLAS_TECH_SECTIONS}
+        />
         <EmptyState title="No snapshot yet" hint={data.error ?? "Run an atlas sync."} />
       </PageShell>
     );
@@ -149,20 +175,57 @@ export default function AtlasPage() {
 
   return (
     <PageShell>
-      <PageHeader title="Atlas" subtitle={`Graph-based current-state asset management · snapshot ${ageMin}m ago`} />
+      <PageHeader
+        art="atlas"
+        title="Atlas"
+        subtitle="Live map of projects, workers, domains, and infrastructure."
+        help="Discovers and links your deployed assets into a single topology graph, flagging coverage gaps and stale resources."
+        techTitle="Atlas — Asset Graph & Collectors"
+        techEyebrow="Asset Management"
+        techSections={ATLAS_TECH_SECTIONS}
+        actions={<Pill>snapshot {ageMin}m ago</Pill>}
+      />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Assets" value={String(assets.length)} />
-        <StatTile label="Edges" value={String(edges.filter((e) => e.status === "active").length)} />
-        <StatTile label="No auth-curation" value={String(data.unregistered?.length ?? 0)} />
-        <StatTile label="Stale" value={String(staleAssets.length)} />
+        <StatTile
+          label="Assets"
+          value={String(assets.length)}
+          tip="Total discovered projects, workers, domains, repos, services, and data stores in the latest snapshot."
+        />
+        <StatTile
+          label="Edges"
+          value={String(edges.filter((e) => e.status === "active").length)}
+          tip="Active directed relationships connecting assets across your infrastructure graph."
+        />
+        <StatTile
+          label="No auth-curation"
+          value={String(data.unregistered?.length ?? 0)}
+          tip="Scanned domains that do not yet have a curated auth-boundary security target."
+        />
+        <StatTile
+          label="Stale"
+          value={String(staleAssets.length)}
+          tip="Previously observed assets not seen by any collector in recent runs."
+        />
       </div>
 
       <TabBar tabs={TABS} active={tab} onChange={setTab} />
 
       {tab === "graph" && (
         <Panel>
-          <PanelHeader title="Estate graph" meta="drag a node · scroll to zoom · hover to isolate its neighborhood" />
+          <PanelHeader
+            title={
+              <span className="inline-flex items-center gap-1.5">
+                <span>Estate graph</span>
+                <InfoTip
+                  size="sm"
+                  title="Estate graph legend"
+                  text="Toggle asset kinds below to filter the graph. Drag nodes to pin them, double-click to release, scroll to zoom, and hover to isolate neighbors."
+                />
+              </span>
+            }
+            meta="drag a node · scroll to zoom · hover to isolate its neighborhood"
+          />
           <div className="flex flex-wrap gap-2 pb-3">
             {GRAPH_KINDS.map((k) => (
               <button key={k} type="button" onClick={() => toggleKind(k)} className={toggleClass(kindFilter.has(k))}>
@@ -189,10 +252,26 @@ export default function AtlasPage() {
                 label="Workers served"
                 value={`${insights.metrics.worker_wiring?.served ?? "—"}/${insights.metrics.worker_wiring?.total ?? "—"}`}
                 sub="domain · workers.dev · route"
+                tip="Workers reachable via at least one custom domain, workers.dev endpoint, or route."
               />
-              <StatTile label="Unwired workers" value={String(insights.metrics.unwired_workers ?? "—")} sub="no invocation path at all" />
-              <StatTile label="Curated targets" value={String(insights.metrics.curated_targets ?? "—")} sub="auth-boundary scanned" />
-              <StatTile label="Data stores" value={String((insights.metrics.data_stores ?? []).reduce((s: number, d: any) => s + d.n, 0))} sub="d1 · r2 · kv" />
+              <StatTile
+                label="Unwired workers"
+                value={String(insights.metrics.unwired_workers ?? "—")}
+                sub="no invocation path at all"
+                tip="Deployed workers with no detected HTTP route, cron trigger, or service binding."
+              />
+              <StatTile
+                label="Curated targets"
+                value={String(insights.metrics.curated_targets ?? "—")}
+                sub="auth-boundary scanned"
+                tip="Properties explicitly registered with auth-boundary security assertions."
+              />
+              <StatTile
+                label="Data stores"
+                value={String((insights.metrics.data_stores ?? []).reduce((s: number, d: any) => s + d.n, 0))}
+                sub="d1 · r2 · kv"
+                tip="Total Cloudflare D1 databases, R2 buckets, and KV namespaces observed in the estate."
+              />
             </div>
           )}
           <Panel>
@@ -210,7 +289,7 @@ export default function AtlasPage() {
                   type="button"
                   onClick={regenerate}
                   disabled={insights?.generating}
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] border border-line-2 mono text-[10px] uppercase tracking-[0.1em] text-ink-2 hover:text-ink-1 hover:border-[color:var(--accent-blue)] cursor-pointer transition-colors disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-[10px] border border-line-2 mono text-[12px] uppercase tracking-[0.08em] text-ink-2 hover:text-ink-1 hover:border-[color:var(--primary)] cursor-pointer transition-colors disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3 h-3 text-ink-3 ${insights?.generating ? "animate-spin" : ""}`} strokeWidth={1.5} /> Regenerate
                 </button>
@@ -228,9 +307,13 @@ export default function AtlasPage() {
           {insights?.metrics?.blast_zones && (
             <Panel>
               <PanelHeader title="Blast-radius zones" meta="deleting these orphans the most — owned-record count" />
+              <div className="flex items-center justify-between pb-2 border-b border-line-2 label-caps text-ink-3">
+                <ColumnTip label="Zone" tip="DNS zone or root domain acting as parent for downstream records." />
+                <ColumnTip label="Owned records" align="right" tip="Count of dependent assets or DNS records anchored to this zone." />
+              </div>
               <div className="text-sm">
                 {insights.metrics.blast_zones.map((z: any) => (
-                  <div key={z.zone} className="flex items-center justify-between border-b border-line-1 py-1">
+                  <div key={z.zone} className="flex items-center justify-between border-b border-line-1 py-1.5">
                     <span className="text-ink-1">{z.zone}</span>
                     <span className="text-ink-3 mono text-xs">{z.owns} owned</span>
                   </div>
@@ -255,10 +338,18 @@ export default function AtlasPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left border-b border-line-2">
-                  <th className="label-caps py-2 pr-3 font-normal">Asset</th>
-                  <th className="label-caps py-2 pr-3 font-normal">Key</th>
-                  <th className="label-caps py-2 pr-3 font-normal">Status</th>
-                  <th className="label-caps py-2 font-normal">Observed by</th>
+                  <th className="label-caps py-2 pr-3 font-normal">
+                    <ColumnTip label="Asset" tip="Human-readable name of the discovered resource." />
+                  </th>
+                  <th className="label-caps py-2 pr-3 font-normal">
+                    <ColumnTip label="Key" tip="Canonical deduplicated identifier used to link observations across collectors." />
+                  </th>
+                  <th className="label-caps py-2 pr-3 font-normal">
+                    <ColumnTip label="Status" tip="Active if seen recently by at least one collector; otherwise marked stale." />
+                  </th>
+                  <th className="label-caps py-2 font-normal">
+                    <ColumnTip label="Observed by" tip="Collectors that reported this asset, noting whether each source still sees it." />
+                  </th>
                 </tr>
               </thead>
               <tbody>

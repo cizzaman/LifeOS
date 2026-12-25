@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Project, Telos, Work } from "./data";
-import { Marker } from "@/components/ui/chrome";
+import { ColumnTip, Marker } from "@/components/ui/chrome";
 
 // What — In motion. Dense Projects × Work table with status dots, strategy badges, ETAs.
 
@@ -84,57 +84,78 @@ export function What({ telos, showIds, onOpenItem }: WhatProps) {
         </div>
       </header>
 
-      {telos.projects.length === 0 && (
+      {telos.projects.length === 0 ? (
         <p className="muted">Nothing in flight — the work registry and app monitor feed this table.</p>
-      )}
-      <div className="what-grid">
-        <div className="what-head">
-          <div>Project</div>
-          <div>Strategy</div>
-          <div>Feeds</div>
-          <div>Work in flight</div>
-        </div>
-        {telos.projects.map(p=>(
-          <div
-            key={p.id}
-            className="what-row"
-            role={onOpenItem ? 'button' : undefined}
-            tabIndex={onOpenItem ? 0 : undefined}
-            style={onOpenItem ? { cursor: 'pointer' } : undefined}
-            onClick={onOpenItem ? () => onOpenItem(p.id) : undefined}
-            onKeyDown={onOpenItem ? (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onOpenItem(p.id);
-              }
-            } : undefined}
-          >
-            <div className="p-cell">
-              <StatusDot s={p.status} title={statusLabel(p.status)}/>
-              <div className="p-title-wrap">
-                <div className="p-title">{p.title}</div>
-                <div className="p-meta">
-                  {statusLabel(p.status)}
-                  {showIds && <><span className="p-meta-sep">·</span><span className="mono p-id">{p.id}</span></>}
-                </div>
-              </div>
+      ) : (
+        <div className="what-grid">
+          <div className="what-head">
+            <div>
+              <ColumnTip
+                label="Project"
+                tip="Active projects grouping related work items and showing live health status (moving, needs a look, or stuck)."
+              />
             </div>
-            <div className="p-strat">
-              <span className="strat-badge big">{p.strategy}</span>
+            <div>
+              <ColumnTip
+                label="Strategy"
+                tip="The TELOS strategy play this project executes. Hover any work item to highlight everything under the same strategy."
+              />
             </div>
-            <div className="p-dims">
-              {p.dims.map((d)=>(
-                <span key={d} className="dim-tag">{d}</span>
-              ))}
+            <div>
+              <ColumnTip
+                label="Feeds"
+                tip="Life dimensions that this project advances when completed."
+              />
             </div>
-            <div className="p-work">
-              {p.work.map(w=>(
-                <WorkCell key={w.id} w={w} onHover={setHoverStrat} hoverStrat={hoverStrat} showIds={showIds} onOpenItem={onOpenItem}/>
-              ))}
+            <div>
+              <ColumnTip
+                label="Work in flight"
+                tip="Individual tasks and threads currently in motion, with owner and ETA. Click any item to inspect its trace."
+              />
             </div>
           </div>
-        ))}
-      </div>
+          {telos.projects.map(p=>(
+            <div
+              key={p.id}
+              className="what-row"
+              role={onOpenItem ? 'button' : undefined}
+              tabIndex={onOpenItem ? 0 : undefined}
+              style={onOpenItem ? { cursor: 'pointer' } : undefined}
+              onClick={onOpenItem ? () => onOpenItem(p.id) : undefined}
+              onKeyDown={onOpenItem ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onOpenItem(p.id);
+                }
+              } : undefined}
+            >
+              <div className="p-cell">
+                <StatusDot s={p.status} title={statusLabel(p.status)}/>
+                <div className="p-title-wrap">
+                  <div className="p-title">{p.title}</div>
+                  <div className="p-meta">
+                    {statusLabel(p.status)}
+                    {showIds && <><span className="p-meta-sep">·</span><span className="mono p-id">{p.id}</span></>}
+                  </div>
+                </div>
+              </div>
+              <div className="p-strat">
+                <span className="strat-badge big">{p.strategy}</span>
+              </div>
+              <div className="p-dims">
+                {p.dims.map((d)=>(
+                  <span key={d} className="dim-tag">{d}</span>
+                ))}
+              </div>
+              <div className="p-work">
+                {p.work.map(w=>(
+                  <WorkCell key={w.id} w={w} onHover={setHoverStrat} hoverStrat={hoverStrat} showIds={showIds} onOpenItem={onOpenItem}/>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

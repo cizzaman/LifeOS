@@ -305,7 +305,7 @@ export default function LivePulseChart({
                 className="flex-1 min-w-0 px-3 py-1.5 rounded-[10px] border border-line-2 flex items-center gap-2 justify-center"
               >
                 <span className="fig-key" style={{ color: "var(--ink-3)" }} aria-hidden />
-                <span className="mono text-[11px] truncate text-ink-3">{name}</span>
+                <span className="mono text-[12px] text-ink-3">{name}</span>
               </div>
             ))
           ) : (
@@ -325,15 +325,16 @@ export default function LivePulseChart({
               return (
                 <button
                   key={name}
+                  type="button"
                   onClick={() => matchingAgentId && onAgentPillClick?.(matchingAgentId)}
-                  className={`flex-1 min-w-0 px-3 py-1.5 rounded-[10px] border transition-colors cursor-pointer flex items-center gap-2 justify-center hover:border-[color:var(--accent-blue)] ${
+                  className={`flex-1 min-w-0 px-3 py-1.5 rounded-[10px] border transition-colors cursor-pointer flex items-center gap-2 justify-center hover:border-[color:var(--primary)] ${
                     active ? "border-line-3 text-ink-1" : "border-line-2 text-ink-3 hover:text-ink-2"
                   }`}
                 >
                   <span className="fig-key" style={{ color: active ? color : "var(--ink-3)" }} aria-hidden />
-                  <span className="mono text-[11px] truncate">{name}</span>
+                  <span className="mono text-[12px]">{name}</span>
                   {count >= 1 && (
-                    <span className="mono text-[11px] text-ink-3 shrink-0">{count}</span>
+                    <span className="mono text-[12px] text-ink-3 shrink-0 tabular-nums">{count}</span>
                   )}
                 </button>
               );

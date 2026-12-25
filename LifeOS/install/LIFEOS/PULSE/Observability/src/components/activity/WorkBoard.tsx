@@ -9,7 +9,7 @@ import ClimbChart from "./ClimbChart";
 import QuickPulseStrip from "./QuickPulseStrip";
 import EmptyStateGuide from "@/components/EmptyStateGuide";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Marker, TabBar, type Dim } from "@/components/ui/chrome";
+import { ColumnTip, Marker, TabBar, type Dim } from "@/components/ui/chrome";
 import { ChevronRight, Loader2, RotateCcw, Shield } from "lucide-react";
 
 // ─── WorkBoard — tracked climbs + untracked sessions ───
@@ -33,13 +33,29 @@ const VIEWS: { id: "list" | "kanban"; label: React.ReactNode }[] = [
   { id: "kanban", label: <span title="Kanban view — lifecycle lanes">Kanban</span> },
 ];
 
-/** Liveness mark: teal while the run is live, faint once it is not. */
+const LANE_TIPS: Record<Lifecycle, string> = {
+  traverse: "Live sessions with no ISA attached — active work moving without declared claims.",
+  marking: "Articulating what done means — ISA initialized before criteria are populated.",
+  ascending: "Actively climbing — exploring, building, or delegating toward open criteria.",
+  anchoring: "Verifying progress — probes running and evidence landing on claims.",
+  camped: "Paused mid-hill — quiet for now, but resumable with full state intact.",
+  cairn: "Closed out — every claim verified and archived.",
+  idle: "No active work running.",
+};
+
+const CLAIM_COL_TIPS: Record<string, string> = {
+  open: "Criteria still pending verification or implementation.",
+  verified: "Criteria closed with recorded verification evidence.",
+  failed: "Criteria whose verification check failed and need attention.",
+};
+
+/** Liveness mark: primary while the run is live, muted once it is not. */
 function LiveDot({ active, size = 6 }: { active: boolean; size?: number }) {
   return (
     <span
       aria-hidden
       className="rounded-full shrink-0"
-      style={{ width: size, height: size, background: active ? "var(--accent-blue)" : "var(--ink-3)" }}
+      style={{ width: size, height: size, background: active ? "var(--primary)" : "var(--ink-3)" }}
     />
   );
 }
@@ -58,8 +74,8 @@ export function claimCounts(s: AlgorithmState): { done: number; total: number } 
 function NoISAChip() {
   return (
     <span
-      className="inline-flex items-center mono text-[10px] uppercase tracking-[0.1em] text-ink-3 shrink-0"
-      title="Untracked session — no ISA, no claims; liveness only"
+      className="inline-flex items-center mono text-[12px] uppercase tracking-[0.06em] text-ink-3 shrink-0"
+      aria-label="Untracked session — no ISA"
     >
       NO ISA
     </span>
@@ -94,8 +110,8 @@ function ActivityChip({ s, size = "sm" }: { s: AlgorithmState; size?: "sm" | "xs
   const meta = ACTIVITY_META[a.state];
   return (
     <span
-      className="inline-flex items-center gap-1.5 mono text-[10px] uppercase tracking-[0.1em] text-ink-2 shrink-0"
-      title={a.lastTool ? `${meta.label} — last tool ${a.lastTool} ${formatAgo(a.lastTs)}` : meta.label}
+      className="inline-flex items-center gap-1.5 mono text-[12px] uppercase tracking-[0.06em] text-ink-2 shrink-0"
+      aria-label={a.lastTool ? `${meta.label} — last tool ${a.lastTool} ${formatAgo(a.lastTs)}` : meta.label}
     >
       {meta.label}
       {size === "sm" && a.lastTool && <span className="normal-case tracking-normal text-ink-3">{a.lastTool}</span>}
@@ -118,8 +134,8 @@ function ISABadge({ s }: { s: AlgorithmState }) {
   const { done, total } = claimCounts(s);
   return (
     <span
-      className="inline-flex items-center mono text-[10px] uppercase tracking-[0.1em] text-ink-1 shrink-0"
-      title={`ISA-tracked — ${done}/${total} claims verified`}
+      className="inline-flex items-center mono text-[12px] uppercase tracking-[0.06em] text-ink-1 shrink-0 tabular-nums"
+      aria-label={`ISA-tracked — ${done}/${total} claims verified`}
     >
       ISA{total > 0 ? ` ${done}/${total}` : ""}
     </span>
@@ -169,25 +185,28 @@ function ClaimsKanban({ s }: { s: AlgorithmState }) {
           <div key={col.key} className="rounded-[10px] border border-line-2 min-h-[80px] min-w-0">
             <div className="px-2.5 py-2 flex items-center gap-2 border-b border-line-2">
               <Marker dim={col.dim} />
-              <span className="label-caps">{col.label}</span>
-              <span className="mono text-[11px] text-ink-3 ml-auto">{cards.length}</span>
+              <ColumnTip
+                label={col.label}
+                tip={CLAIM_COL_TIPS[col.key] ?? `Claims in ${col.label} state.`}
+                className="label-caps"
+              />
+              <span className="mono text-[12px] text-ink-3 ml-auto tabular-nums">{cards.length}</span>
             </div>
-            <div className="p-1.5 space-y-1.5">
+            <div className="p-2 space-y-2">
               {cards.map((c) => {
                 const [claimText, evidenceText] = splitEvidence(c);
                 return (
                   <div
                     key={c.id}
-                    className="rounded-[10px] px-2 py-1.5 border border-line-1"
-                    title={evidenceText ? `${claimText}\n\nEvidence: ${evidenceText}` : claimText}
+                    className="rounded-[10px] px-2.5 py-2 border border-line-1"
                     data-sensitive
                   >
-                    <div className="mono text-[10px] text-ink-3 mb-0.5">
+                    <div className="mono text-[12px] text-ink-3 mb-0.5">
                       {c.id}
                     </div>
-                    <p className="text-[12px] leading-snug text-ink-2 line-clamp-3">{claimText}</p>
+                    <p className="text-[12px] leading-snug text-ink-2">{claimText}</p>
                     {col.key === "verified" && evidenceText && (
-                      <p className="text-[11px] leading-snug text-ink-3 line-clamp-2 mt-1">
+                      <p className="text-[12px] leading-snug text-ink-3 mt-1">
                         <span className="text-ink-2">✓ </span>
                         {evidenceText}
                       </p>
@@ -195,7 +214,7 @@ function ClaimsKanban({ s }: { s: AlgorithmState }) {
                   </div>
                 );
               })}
-              {cards.length === 0 && <div className="text-[11px] text-ink-3 px-1 py-2">—</div>}
+              {cards.length === 0 && <div className="text-[12px] text-ink-3 px-1 py-2">—</div>}
             </div>
           </div>
         );
@@ -227,7 +246,7 @@ function ClaimRow({ c }: { c: AlgorithmCriterion }) {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-2">
-          <span className="mono text-[11px] text-ink-3 shrink-0">{c.id}</span>
+          <span className="mono text-[12px] text-ink-3 shrink-0">{c.id}</span>
           {isAnti && <span className="label-caps text-ink-3 shrink-0">guardrail</span>}
         </div>
         <p className={`text-sm leading-snug ${c.status === "completed" ? "text-ink-2" : "text-ink-1"}`}>{claimText}</p>
@@ -282,7 +301,7 @@ function SessionExpanded({ s, bare = false }: { s: AlgorithmState; bare?: boolea
             {formatAgo(s.phaseStartedAt || s.algorithmStartedAt)}
           </span>
           {s.sessionUUID && (
-            <span className="mono text-[11px] text-ink-3 self-center">{s.sessionUUID.slice(0, 8)}</span>
+            <span className="mono text-[12px] text-ink-3 self-center">{s.sessionUUID.slice(0, 8)}</span>
           )}
         </div>
         <p className="text-[12px] text-ink-3 leading-snug">
@@ -334,7 +353,7 @@ function ClimbExpanded({ s, bare = false }: { s: AlgorithmState; bare?: boolean 
                 Claims <span className="mono text-ink-1">{claimCounts(s).done}/{claimCounts(s).total}</span>
               </span>
               {s.iscDeltas && (s.iscDeltas.addedTotal > 0 || s.iscDeltas.closedTotal > 0) && (
-                <span className="mono text-[11px] text-ink-3">
+                <span className="mono text-[12px] text-ink-3 tabular-nums">
                   {s.iscDeltas.addedTotal} added · {s.iscDeltas.closedTotal} closed
                   {deltaText(s) && <span className="text-ink-2"> · {deltaText(s)}</span>}
                 </span>
@@ -365,10 +384,9 @@ function ClimbExpanded({ s, bare = false }: { s: AlgorithmState; bare?: boolean 
             {s.agents.map((a, i) => (
               <span
                 key={i}
-                className={`inline-flex items-center gap-1.5 mono text-[10px] uppercase tracking-[0.1em] ${
+                className={`inline-flex items-center gap-1.5 mono text-[12px] uppercase tracking-[0.06em] ${
                   a.status === "active" ? "text-ink-1" : "text-ink-3"
                 }`}
-                title={a.task || a.name}
                 data-sensitive
               >
                 {a.status === "active" && <LiveDot active />}
@@ -415,13 +433,13 @@ function BoardRow({
         <LiveDot active={s.active} />
 
         <span
-          className={`mono text-[10px] uppercase tracking-[0.1em] shrink-0 ${meta.dim ? "text-ink-3" : "text-ink-2"}`}
+          className={`mono text-[12px] uppercase tracking-[0.06em] shrink-0 w-24 ${meta.dim ? "text-ink-3" : "text-ink-2"}`}
         >
           {meta.label}
         </span>
 
         {/* title */}
-        <span className={`text-sm truncate flex-1 ${s.active ? "text-ink-1" : "text-ink-2"}`} data-sensitive>
+        <span className={`text-sm break-words min-w-0 flex-1 ${s.active ? "text-ink-1" : "text-ink-2"}`} data-sensitive>
           {s.taskDescription}
         </span>
 
@@ -433,9 +451,9 @@ function BoardRow({
 
         {/* rework badge */}
         {rework && (
-          <span className="flex items-center gap-1 text-ink-2 shrink-0" title={`Iteration ${s.iteration}`}>
+          <span className="flex items-center gap-1 text-ink-2 shrink-0" aria-label={`Iteration ${s.iteration}`}>
             <RotateCcw className="w-3.5 h-3.5 text-ink-3" strokeWidth={1.5} />
-            <span className="mono text-[11px]">×{s.iteration}</span>
+            <span className="mono text-[12px] tabular-nums">×{s.iteration}</span>
           </span>
         )}
 
@@ -447,10 +465,10 @@ function BoardRow({
           s.rawTask &&
           !s.taskDescription.toLowerCase().startsWith(s.rawTask.toLowerCase().slice(0, 24)) &&
           !s.rawTask.toLowerCase().startsWith(s.taskDescription.toLowerCase().slice(0, 24)) && (
-            <span className="text-[13px] text-ink-3 truncate max-w-[280px] shrink-0" data-sensitive>{s.rawTask}</span>
+            <span className="text-[13px] text-ink-3 break-words min-w-0 max-w-[280px]" data-sensitive>{s.rawTask}</span>
           )}
 
-        <span className="mono text-[11px] text-ink-3 shrink-0 w-16 text-right">{elapsed}</span>
+        <span className="mono text-[12px] text-ink-3 shrink-0 w-16 text-right tabular-nums">{elapsed}</span>
 
         {expandable && (
           <ChevronRight
@@ -518,10 +536,10 @@ function SessionCard2({
     <button
       type="button"
       onClick={onSelect}
-      className={`w-full text-left rounded-[10px] border p-2.5 transition-colors ${
+      className={`w-full text-left rounded-[10px] border p-3 transition-colors ${
         selected
-          ? "border-[color:var(--accent-blue)] bg-[color:var(--primary-soft)]"
-          : "border-line-2 hover:border-[color:var(--accent-blue)]"
+          ? "border-[color:var(--primary)] bg-[color:var(--primary-soft)]"
+          : "border-line-2 bg-[color:var(--surface)] hover:border-[color:var(--primary)]"
       }`}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mb-1.5">
@@ -529,15 +547,15 @@ function SessionCard2({
         <ISABadge s={s} />
         <ActivityChip s={s} size="xs" />
         {rework && (
-          <span className="mono text-[10px] text-ink-2 shrink-0">×{s.iteration}</span>
+          <span className="mono text-[12px] text-ink-2 shrink-0 tabular-nums">×{s.iteration}</span>
         )}
-        <span className="mono text-[10px] text-ink-3 ml-auto shrink-0">
+        <span className="mono text-[12px] text-ink-3 ml-auto shrink-0 tabular-nums">
           {s.active
             ? formatElapsed(Date.now() - (s.algorithmStartedAt || Date.now()))
             : formatAgo(s.completedAt || s.phaseStartedAt || s.algorithmStartedAt)}
         </span>
       </div>
-      <p className="text-[13px] leading-snug text-ink-1 line-clamp-2 mb-1.5" data-sensitive>{s.taskDescription}</p>
+      <p className="text-[13px] leading-snug text-ink-1 mb-1.5" data-sensitive>{s.taskDescription}</p>
       {s.tracked && s.progress.total > 0 && (
         <div className="flex items-center gap-2">
           <ClimbChart state={s} variant="mini" />
@@ -545,23 +563,23 @@ function SessionCard2({
       )}
       {/* untracked: show the opening ask so the card says WHAT it is */}
       {!s.tracked && s.rawTask && !s.taskDescription.toLowerCase().startsWith(s.rawTask.toLowerCase().slice(0, 24)) && (
-        <p className="text-[12px] leading-snug text-ink-3 line-clamp-2 mb-1" data-sensitive>“{s.rawTask}”</p>
+        <p className="text-[12px] leading-snug text-ink-3 mb-1" data-sensitive>“{s.rawTask}”</p>
       )}
       {(lastToolFresh || activeAgents > 0 || delta) && (
-        <div className="flex items-center gap-2 mono text-[10px] text-ink-3 truncate">
+        <div className="flex flex-wrap items-center gap-2 mono text-[12px] text-ink-3 mt-1">
           {lastToolFresh && (
-            <span title={`Last tool call ${formatAgo(lastToolFresh.lastTs!)}`} className="truncate">
+            <span>
               ⌘ {lastToolFresh.lastTool}
-              <span className="opacity-60"> {formatAgo(lastToolFresh.lastTs!)}</span>
+              <span className="opacity-70"> {formatAgo(lastToolFresh.lastTs!)}</span>
             </span>
           )}
           {activeAgents > 0 && (
-            <span className="text-ink-2 shrink-0" title={`${activeAgents} delegate agent${activeAgents > 1 ? "s" : ""} active`}>
+            <span className="text-ink-2 shrink-0">
               ⬡ {activeAgents}
             </span>
           )}
           {delta && (
-            <span className="text-ink-2 shrink-0" title="ISC movement, last hour">
+            <span className="text-ink-2 shrink-0">
               {delta}
             </span>
           )}
@@ -623,15 +641,19 @@ function BoardKanban({
       >
         {byLane.map((lane) => {
           return (
-            <div key={lane.lc} className="rounded-[10px] border border-line-2 min-h-[120px] min-w-0">
-              <div className="px-2.5 py-2 flex items-center gap-2 border-b border-line-2">
-                <span className="label-caps min-w-0 break-words">{lane.label}</span>
-                <span className="mono text-[11px] text-ink-3 ml-auto">{lane.items.length}</span>
+            <div key={lane.lc} className="rounded-[10px] border border-line-2 bg-[color:var(--surface-subtle)] min-h-[120px] min-w-0">
+              <div className="px-3 py-2.5 flex items-center gap-2 border-b border-line-2">
+                <ColumnTip
+                  label={lane.label}
+                  tip={LANE_TIPS[lane.lc]}
+                  className="label-caps min-w-0 break-words"
+                />
+                <span className="mono text-[12px] text-ink-3 ml-auto tabular-nums">{lane.items.length}</span>
               </div>
               {/* Columns flex between ≈4 rows (floor) and ≈8 rows (ceiling),
                   scrolling internally only past 8 (principal, 2026-07-28). Grid
                   stretch keeps every lane the height of the tallest one. */}
-              <div className="p-1.5 space-y-1.5 min-h-[384px] max-h-[780px] overflow-y-auto">
+              <div className="p-2 space-y-2 min-h-[384px] max-h-[780px] overflow-y-auto">
                 {lane.items.map((s) => (
                   <SessionCard2
                     key={s.sessionId}
@@ -641,7 +663,7 @@ function BoardKanban({
                   />
                 ))}
                 {lane.items.length === 0 && (
-                  <div className="text-[11px] text-ink-3 px-1 py-2">—</div>
+                  <div className="text-[12px] text-ink-3 px-1 py-2">—</div>
                 )}
               </div>
             </div>
@@ -661,7 +683,7 @@ function BoardKanban({
           <div className="px-4 py-2 flex items-center gap-2.5 bg-surface-1 border-b border-line-2 sticky top-0">
             <LiveDot active={displayed.active} />
             <ISABadge s={displayed} />
-            <span className="text-sm text-ink-1 truncate">{displayed.taskDescription}</span>
+            <span className="text-sm text-ink-1 break-words min-w-0">{displayed.taskDescription}</span>
             {!selected && (
               <span className="label-caps text-ink-3 ml-auto shrink-0">
                 live spotlight
@@ -680,11 +702,11 @@ function BoardKanban({
 
 // ─── Section header ───
 
-function SectionHeader({ label, count }: { label: string; count: number }) {
+function SectionHeader({ label, count, tip }: { label: string; count: number; tip: string }) {
   return (
-    <div className="px-4 py-2 flex items-center gap-2 border-b border-line-2">
-      <span className="label-caps">{label}</span>
-      <span className="mono text-[11px] text-ink-3 ml-auto">{count}</span>
+    <div className="px-4 py-2.5 flex items-center gap-2 border-b border-line-2">
+      <ColumnTip label={label} tip={tip} className="label-caps" />
+      <span className="mono text-[12px] text-ink-3 ml-auto tabular-nums">{count}</span>
     </div>
   );
 }
@@ -787,12 +809,16 @@ export default function WorkBoard() {
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 ml-auto">
           {totalClaims > 0 && (
             <div className="flex items-center gap-2">
-              <span className="label-caps">Claims</span>
-              <span className="mono text-[12px] text-ink-1">
+              <ColumnTip
+                label="Claims"
+                tip="Verified criteria over total criteria across all active ISA-tracked climbs, plus 1-hour added/closed movement."
+                className="label-caps"
+              />
+              <span className="mono text-[12px] text-ink-1 tabular-nums">
                 {totalDone}/{totalClaims}
               </span>
               {(added1h > 0 || closed1h > 0) && (
-                <span className="mono text-[11px] text-ink-2" title="ISC movement across active climbs, last hour">
+                <span className="mono text-[12px] text-ink-2 tabular-nums">
                   {added1h > 0 && `+${added1h}`}
                   {added1h > 0 && closed1h > 0 && " · "}
                   {closed1h > 0 && `✓${closed1h}`}
@@ -816,11 +842,47 @@ export default function WorkBoard() {
 
       {view === "list" && (
       <>{/* list view */}
+      <div className="px-4 py-2 border-b border-line-2 flex items-center gap-3 bg-[color:var(--surface)]">
+        <span className="w-[6px] shrink-0" />
+        <div className="w-24 shrink-0">
+          <ColumnTip
+            label="Stage"
+            tip="Derived lifecycle state from live ISA and tool activity."
+            className="label-caps text-ink-3"
+          />
+        </div>
+        <div className="flex-1 min-w-0">
+          <ColumnTip
+            label="Task"
+            tip="Session objective or opening ask. Click any row to expand criteria and climb chart."
+            className="label-caps text-ink-3"
+          />
+        </div>
+        <div className="shrink-0">
+          <ColumnTip
+            label="ISA / Activity"
+            tip="Whether an Ideal State Artifact tracks this run, plus live tool activity class."
+            className="label-caps text-ink-3"
+          />
+        </div>
+        <div className="w-20 shrink-0 flex justify-end">
+          <ColumnTip
+            label="Age"
+            tip="Elapsed runtime for active sessions, or time since completion for closed runs."
+            align="right"
+            className="label-caps text-ink-3"
+          />
+        </div>
+      </div>
 
       <ScrollArea className="flex-1">
         {activeClimbs.length > 0 && (
           <div>
-            <SectionHeader label="Active climbs" count={activeClimbs.length} />
+            <SectionHeader
+              label="Active climbs"
+              count={activeClimbs.length}
+              tip="Live ISA-tracked runs actively progressing toward their criteria."
+            />
             {activeClimbs.map((s) => (
               <BoardRow
                 key={s.sessionId}
@@ -834,7 +896,11 @@ export default function WorkBoard() {
 
         {liveSessions.length > 0 && (
           <div>
-            <SectionHeader label="Live sessions" count={liveSessions.length} />
+            <SectionHeader
+              label="Live sessions"
+              count={liveSessions.length}
+              tip="Running sessions without an ISA attached yet."
+            />
             {/* Live rows drew a chevron that did nothing — same toggle as every
                 other section. ported from public PR #1735, @elhoim */}
             {liveSessions.map((s) => (
@@ -850,7 +916,11 @@ export default function WorkBoard() {
 
         {resumable.length > 0 && (
           <div>
-            <SectionHeader label="Resumable" count={resumable.length} />
+            <SectionHeader
+              label="Resumable"
+              count={resumable.length}
+              tip="Paused ISA-tracked runs that can be picked back up from their saved state."
+            />
             {resumable.map((s) => (
               <BoardRow
                 key={s.sessionId}
@@ -864,7 +934,11 @@ export default function WorkBoard() {
 
         {doneList.length > 0 && (
           <div>
-            <SectionHeader label={LIFECYCLE_META.cairn.label} count={doneList.length} />
+            <SectionHeader
+              label={LIFECYCLE_META.cairn.label}
+              count={doneList.length}
+              tip={LANE_TIPS.cairn}
+            />
             {doneList.map((s) => (
               <BoardRow
                 key={s.sessionId}

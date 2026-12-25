@@ -26,7 +26,7 @@ provenance: template
 ## Verification
 
 - **Live probes required:** Yes (no "should work")
-- **Independent second look on high-impact work:** Yes (default) — a fresh-context, non-forked review. `Max` is the named in-family agent for it (top rung, read-only); the builder never reviews its own build.
+- **Independent second look on high-impact work:** Yes (default) — a fresh-context, non-forked review. `Max` is the named in-family agent for it (top rung, observation-only in audit mode); a builder reviewing its own build says it is self-review.
 - **Cross-vendor audit (Forge) on high-stakes verification:** Yes (default) — a different vendor's eye, for the blind spots every Claude-family reviewer shares.
 
 ---

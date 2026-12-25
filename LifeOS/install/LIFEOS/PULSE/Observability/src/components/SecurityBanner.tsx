@@ -47,8 +47,8 @@ export default function SecurityBanner() {
   ].filter(Boolean).join(" · ");
 
   return (
-    <div className="border-b border-line-1">
-      <div className="max-w-[1920px] mx-auto px-4 sm:px-6 py-2.5">
+    <div className="border-b border-line-1 bg-[color:var(--surface)]">
+      <div className="w-[min(100%,1440px)] mx-auto px-4 sm:px-8 py-2.5">
         <button
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
@@ -70,7 +70,7 @@ export default function SecurityBanner() {
           <div className="mt-2 flex flex-col gap-1">
             {d.items.map((it, i) => (
               <div key={it.target + it.check + i} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px]">
-                <span className="mono text-[10px] uppercase tracking-[0.1em] text-ink-2 shrink-0 w-16">[{it.severity.toUpperCase().slice(0, 4)}]</span>
+                <span className="mono text-[12px] uppercase tracking-[0.08em] text-ink-2 shrink-0 w-16">[{it.severity.toUpperCase().slice(0, 4)}]</span>
                 <span className="mono text-ink-1 break-all">{it.target}</span>
                 <span className="text-ink-2 break-words">{it.check} — {it.evidence}</span>
               </div>
